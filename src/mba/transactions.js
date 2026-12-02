@@ -7,15 +7,12 @@
 // Payment truth: this file never marks anything paid itself — it calls deliverWebhook().
 // Attachments (2026-11-26, user request): each row shows the borrower's own contract and signed
 // agreement (the arrangement's files, V3 §7); a chip opens the preview without opening the row.
-// Midnight look (2026-11-26, the owner picked design option A): only when isMidnight(), the list
-// adds status filter chips, method marks on white plates, count-up KPI figures and an eye button
-// per row that opens a glass quick-view panel (a bottom sheet on phones); the detail page shows
-// the method's mark. A row click still opens the detail page. Classic draws exactly as before.
-// Styles: midnight-mba-ops.css.
+// Quick view (V2 Task 4, design C13): V1's Midnight look added an eye button per row that opens a
+// quick-view panel (a bottom sheet on phones). V2 keeps it, always drawn; a row click still opens
+// the detail page. Midnight's other additions here (status chips, method marks in the list and on
+// the detail page, count-up figures) are dropped. Styles: theme-graphite.css.
 import { renderMbaLayout } from './layout.js';
 import { docChips, docList, openDocViewer } from './docViewer.js';
-import { isMidnight } from '../ui/look.js';
-import * as fx from '../ui/fx.js';
 import { STATUS_TONE, fmtSize } from '../core/format.js';
 import { METHOD_MARKS, METHOD_ICONS } from '../borrower/payLogos.js';
 
@@ -61,7 +58,7 @@ function eventsOf(state, attemptId) {
 }
 
 // --------------------------------------------------------------------------------------------
-// Midnight helpers (drawn only when isMidnight(); other MBA ops screens import the first two)
+// Quick view
 
 /**
  * A payment method's mark on a small white plate (the marks are drawn for light backgrounds).
@@ -69,7 +66,7 @@ function eventsOf(state, attemptId) {
  * (Online banking) gets a line icon and its name. The plate is named for assistive tech, or
  * hidden from it (decorative) when the method's name is already written beside it.
  */
-export function methodPlate(ctx, method, { size = 'md', decorative = false } = {}) {
+function methodPlate(ctx, method, { size = 'md', decorative = false } = {}) {
   if (!method) return null;
   const { h, icon } = ctx.kit;
   const marks = METHOD_MARKS[method] || [];
@@ -92,37 +89,6 @@ function methodLine(ctx, method, { prefix = '' } = {}) {
   return h('span', { class: 'mn-method' }, methodPlate(ctx, method, { decorative: true }), h('span', {}, `${prefix}${method}`));
 }
 
-/**
- * KPI figures count up to their real value. The exact text stays in .kpi-value (what assistive
- * tech reads and the e2e checks compare); the count runs in an aria-hidden copy shown in its
- * place. Entering a screen counts from zero; a re-render of the same screen counts from the
- * figure shown before (so "Awaiting match 2 → 0" moves, and an unchanged figure stays still).
- */
-export function countKpis(ctx, root) {
-  if (!isMidnight()) return root;
-  const seen = ctx.kit.memo('mn.kpi-count', () => ({ hash: null, vals: {} }));
-  const hash = ctx.route?.hash ?? '';
-  const fresh = seen.hash !== hash;
-  seen.hash = hash;
-  root.querySelectorAll('.kpi .kpi-value').forEach((v, i) => {
-    const m = v.textContent.trim().match(/^(\D*?)(\d[\d,]*(?:\.\d+)?)(\D*)$/);
-    if (!m) return;
-    const [, pre, num, post] = m;
-    const dec = (num.split('.')[1] || '').length;
-    const to = Number(num.replace(/,/g, ''));
-    const key = v.closest('.kpi')?.dataset.testid || String(i);
-    const from = fresh ? 0 : (seen.vals[key] ?? to);
-    seen.vals[key] = to;
-    const fmt = (x) => `${pre}${x.toLocaleString('en-US', { minimumFractionDigits: dec, maximumFractionDigits: dec })}${post}`;
-    const copy = ctx.kit.h('div', { class: 'mn-count num', attrs: { 'aria-hidden': 'true' } });
-    v.classList.add('mn-counted');
-    v.after(copy);
-    if (from === to) copy.textContent = fmt(to);
-    else fx.countUp(copy, to, { from, format: fmt, duration: 1100, delay: fresh ? 120 + i * 90 : 0 });
-  });
-  return root;
-}
-
 const STEP_SR = { done: 'done', current: 'current step', fail: 'stopped here', todo: 'not reached yet' };
 
 /** The attempt's history, oldest first, as steps; an open attempt ends with the step it awaits. */
@@ -139,7 +105,7 @@ function quickSteps(ctx, a, pay) {
   return steps;
 }
 
-/** The eye button on a list row (Midnight): opens the quick view, never the row behind it. */
+/** The eye button on a list row: opens the quick view, never the row behind it. */
 function quickBtn(ctx, id) {
   const { h, icon } = ctx.kit;
   return h('button', {
@@ -150,14 +116,14 @@ function quickBtn(ctx, id) {
 }
 
 /**
- * Midnight quick view: a glass side panel (a bottom sheet on phones) with the status timeline,
- * amount, method, borrower, request and the files. Escape, the close buttons and a click outside
- * close it and focus returns to the row's eye button; "Open transaction" goes to the detail page.
- * Built on the kit modal, so a route change closes it like every other dialog.
+ * Quick view: a side panel (a bottom sheet on phones) with the status timeline, amount, method,
+ * borrower, request and the files. Escape, the close buttons and a click outside close it and
+ * focus returns to the row's eye button; "Open transaction" goes to the detail page. Built on the
+ * kit modal, so a route change closes it like every other dialog.
  */
 function openQuickView(ctx, id) {
   const kit = ctx.kit;
-  const { h, chip, link, btn, icon, dl, fmtDate, fmtDateTime, borrowerName } = kit;
+  const { h, chip, link, btn, icon, dl, fmtDate, fmtDateTime, borrowerName, formatPHP } = kit;
   const { docKind, DOC_LABEL } = ctx.selectors;
   const s = ctx.store.get();
   const a = s.attempts[id];
@@ -169,7 +135,6 @@ function openQuickView(ctx, id) {
   const pay = paymentOf(s, a.id);
   const files = req ? ctx.selectors.attachmentsFor(s, req.arrangementId) : [];
   const steps = quickSteps(ctx, a, pay);
-  const onLook = () => m.close(); // switching to Classic mid-view closes the panel
   const m = kit.modal({
     title: a.id,
     eyebrow: pay ? 'Payment · quick view' : 'Checkout attempt · quick view',
@@ -177,7 +142,6 @@ function openQuickView(ctx, id) {
     size: 'quick',
     initialFocus: '[data-testid="tx-quick-panel-close"]',
     onClose: () => {
-      window.removeEventListener('mba-look', onLook);
       const eye = document.querySelector(`[data-testid="tx-quick-${id}"]`);
       if (eye && document.activeElement !== eye) eye.focus({ preventScroll: true });
     },
@@ -186,7 +150,7 @@ function openQuickView(ctx, id) {
         h('div', { class: 'mn-qv-sum-top' },
           chip(a.status, { label: statusLabel(kit, a.status), size: 'lg', testid: 'tx-quick-status' }),
           h('span', { class: 'num' }, `Started ${fmtDateTime(a.createdAt)}`)),
-        fx.money(a.amount, { duration: 900, className: 'mn-qv-money' }),
+        h('span', { class: 'mn-qv-money num' }, formatPHP(a.amount)),
         h('div', { class: 'mn-qv-method' }, a.method ? methodLine(ctx, a.method, { prefix: 'via ' }) : h('span', {}, 'No method chosen yet'))),
       dl([
         ['Borrower', acc ? link(borrowerName(acc), `#/m/accounts/${acc.id}`) : '—'],
@@ -226,7 +190,6 @@ function openQuickView(ctx, id) {
       btn('Open transaction', { variant: 'primary', iconRight: 'arrowRight', testid: 'tx-quick-open', onClick: () => { api.close(); ctx.router.go(`#/m/transactions/${id}`); } }),
     ],
   });
-  window.addEventListener('mba-look', onLook);
   return m.open();
 }
 
@@ -287,17 +250,6 @@ function renderList(ctx, query) {
     ctx.rerender();
   };
 
-  // Midnight: one-click status chips (the same filter as the Status field, kept in step with it).
-  const mn = isMidnight();
-  const chipBar = mn
-    ? h('div', { class: 'mn-chipbar', testid: 'tx-status-chips', attrs: { role: 'group', 'aria-label': 'Filter by status' } },
-      [['', 'All', all.length], ...STATUSES.map((st) => [st, statusLabel(kit, st), counts[st]])].map(([st, label, n]) => h('button', {
-        type: 'button', class: ['mn-fchip', st ? `tone-${STATUS_TONE[st] || 'neutral'}` : 'is-all'], testid: `tx-status-chip-${st || 'all'}`,
-        attrs: { 'aria-pressed': String(f.status === st) },
-        on: { click: () => { if (f.status !== st) applyFilters({ ...f, status: st }); } },
-      }, st ? h('span', { class: 'mn-fchip-dot', attrs: { 'aria-hidden': 'true' } }) : null, h('span', {}, label), h('span', { class: 'mn-fchip-n num' }, n.toLocaleString('en-US')))))
-    : null;
-
   const pendingList = all.filter((a) => a.status === 'pending').sort((a, b) => byAt(b.createdAt, a.createdAt));
   const pendingNotice = pendingList.length
     ? notice(h('span', { class: 'tx-pending-line' },
@@ -306,7 +258,7 @@ function renderList(ctx, query) {
     { tone: 'warn', title: 'Pending confirmation', testid: 'tx-pending-notice', icon: 'clock' })
     : null;
 
-  return countKpis(ctx, h('div', { class: 'page page-transactions', testid: 'transactions-page' },
+  return h('div', { class: 'page page-transactions', testid: 'transactions-page' },
     pageHeader({
       eyebrow: 'Collections',
       title: 'Transactions',
@@ -329,7 +281,6 @@ function renderList(ctx, query) {
       onApply: applyFilters,
       onReset: () => applyFilters({}),
     }),
-    chipBar,
     card({
       flush: true,
       title: f.status ? `${statusLabel(kit, f.status)} transactions` : 'All transactions',
@@ -345,24 +296,20 @@ function renderList(ctx, query) {
         columns: [
           {
             key: 'id', label: 'Transaction',
-            // Midnight: the eye button, then the id over its request (the request column folds in here).
-            render: (row) => (mn
-              ? h('div', { class: 'mn-txid' }, quickBtn(ctx, row.id),
-                h('div', { class: 'cell-2' },
-                  link(row.id, `#/m/transactions/${row.id}`, { cls: 'mono', testid: `tx-link-${row.id}` }),
-                  h('span', { class: 'cell-sub' }, 'for ', link(row.requestId, `#/m/requests/${row.requestId}`, { cls: 'mono mn-txreq' }))))
-              : link(row.id, `#/m/transactions/${row.id}`, { cls: 'mono', testid: `tx-link-${row.id}` })),
+            // The eye button (quick view), then the id (opens the detail page).
+            render: (row) => h('div', { class: 'mn-txid' }, quickBtn(ctx, row.id),
+              link(row.id, `#/m/transactions/${row.id}`, { cls: 'mono', testid: `tx-link-${row.id}` })),
           },
           { key: 'name', label: 'Borrower', render: (row) => h('div', { class: 'cell-2' }, h('span', { class: 'cell-main' }, row.name), h('span', { class: 'cell-sub mono' }, row.accRef)) },
           { key: 'requestId', label: 'For request', render: (row) => link(row.requestId, `#/m/requests/${row.requestId}`, { cls: 'mono' }) },
-          mn ? { key: 'method', label: 'Method', render: (row) => methodPlate(ctx, row.method) } : { key: 'method', label: 'Method' },
+          { key: 'method', label: 'Method' },
           { key: 'amount', label: 'Amount', align: 'right', render: (row) => kit.money(row.amount) },
           { key: 'createdAt', label: 'Started', render: (row) => dateTimeCell(kit, row.createdAt) },
           { key: 'status', label: 'Status', render: (row) => chip(row.status, { label: statusLabel(kit, row.status) }), sortValue: (row) => STATUSES.indexOf(row.status) },
           { key: 'files', label: 'Attachments', sortable: false, cls: 'tx-docs-cell', render: (row) => docChips(ctx, filesOf(row.arrangementId)) },
         ],
       }),
-    })));
+    }));
 }
 
 // --------------------------------------------------------------------------------------------
@@ -396,7 +343,7 @@ function webhookLog(ctx, state, a) {
   return list;
 }
 
-/** One line per attempt status, for the detail timeline and the Midnight quick view. */
+/** One line per attempt status, for the detail timeline and the quick view. */
 function statusDetail(ctx, a, pay) {
   const { formatPHP } = ctx.kit;
   return {
@@ -505,7 +452,7 @@ function renderDetail(ctx, id) {
       body: dl([
         ['Amount', h('span', { class: 'num tx-big', testid: 'tx-amount' }, formatPHP(a.amount))],
         ['Status', chip(a.status, { label: statusLabel(kit, a.status), size: 'lg', testid: 'tx-status' })],
-        ['Method', a.method && isMidnight() ? methodLine(ctx, a.method) : a.method || '—'],
+        ['Method', a.method || '—'],
         ['Borrower', acc ? link(`${name} · ${acc.ref}`, `#/m/accounts/${acc.id}`, { testid: 'tx-account-link' }) : '—'],
         ['For request', req ? link(req.id, `#/m/requests/${req.id}`, { cls: 'mono', testid: 'tx-request-link' }) : '—'],
         ['Installment', inst ? `${inst.seq} of ${arr?.count ?? '—'} · due ${fmtDate(inst.dueDate)}` : '—'],

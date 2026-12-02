@@ -2,14 +2,15 @@
 // the demo dataset (C6) — nothing here is hard-coded. Rows are typed: MBA-REQ-… = payment
 // request, MBA-TXN-… = checkout attempt / payment (V3 §16 mockup fix). Payment history shows
 // Expired requests and exports a real CSV file.
-// 2026-11-26: the "Midnight" look (design option A, chosen by the owner) has its own dashboard
-// arrangement further down (renderMidnight). The Classic dashboard is unchanged.
+// V2 Task 4 (design C13): V1 drew this page two ways. The arrangement its Midnight look built (the
+// daily-collections chart with its readout, and the Needs attention card) is V2's only dashboard,
+// the "Full dashboard", restyled in Graphite (styles/theme-graphite.css). Its count-ups and entrance
+// motion are dropped: every figure shows its final text when the page draws.
 import { renderMbaLayout } from './layout.js';
 import {
   h, btn, card, table, filterBar, kpi, pageHeader, chip, tag, toast, memo, icon,
   formatPHP, fmtDate, fmtDateTime, humanize, downloadFile,
 } from '../ui/kit.js';
-import { isMidnight } from '../ui/look.js';
 import * as fx from '../ui/fx.js';
 
 export function register(router, ctx) {
@@ -47,98 +48,24 @@ function borrowerCell(state, row) {
 }
 
 // ---------------------------------------------------------------------------------------------
-// KPI row (V3 §18.1 definitions)
-
-function renderKpis(ctx, state) {
-  const k = ctx.selectors.kpis(state);
-  const weekEnd = ctx.clock.addDays(ctx.clock.DEMO_TODAY, 6);
-  return h('div', { class: 'grid-4 dash-kpis', testid: 'dash-kpis' },
-    kpi({
-      label: 'Collected this month',
-      value: formatPHP(k.collectedThisMonth),
-      sub: h('span', {}, `Net of fees ${formatPHP(k.collectedThisMonthNet)}`, h('br'), `October: ${formatPHP(k.collectedLastMonth)}`),
-      tone: 'brand',
-      icon: 'transactions',
-      testid: 'kpi-collected',
-    }),
-    kpi({
-      label: 'Active arrangements',
-      value: k.activeArrangements.toLocaleString('en-US'),
-      sub: `+${k.newArrangementsThisMonth} activated this month`,
-      tone: 'info',
-      icon: 'arrangements',
-      testid: 'kpi-active',
-    }),
-    kpi({
-      label: 'Due this week',
-      value: formatPHP(k.dueThisWeek.amount),
-      sub: `${k.dueThisWeek.count} installments · ${shortDate(ctx.clock.DEMO_TODAY)} – ${shortDate(weekEnd)}`,
-      tone: 'neutral',
-      icon: 'clock',
-      testid: 'kpi-due',
-    }),
-    kpi({
-      label: 'Overdue installments',
-      value: k.overdue.count.toLocaleString('en-US'),
-      sub: `${formatPHP(k.overdue.amount)} at risk`,
-      tone: 'warn',
-      icon: 'alert',
-      testid: 'kpi-overdue',
-    }));
-}
-
-// ---------------------------------------------------------------------------------------------
-// Recent activity (top 8, typed)
-
-function renderRecent(ctx, state) {
-  const rows = ctx.selectors.paymentHistory(state).slice(0, 8);
-  return card({
-    eyebrow: 'Requests and transactions',
-    title: 'Recent activity',
-    cls: 'dash-recent',
-    flush: true,
-    testid: 'dash-recent',
-    actions: btn('All transactions', { variant: 'ghost', size: 'sm', iconRight: 'chevronRight', onClick: () => ctx.router.go('#/m/transactions') }),
-    body: table({
-      testid: 'recent-table',
-      dense: true,
-      pageSize: 8,
-      rows,
-      empty: 'No payment activity yet.',
-      rowTestid: (r) => `recent-${r.id}`,
-      onRowClick: (r) => ctx.router.go(recordHref(r)),
-      columns: [
-        { key: 'id', label: 'Record', sortable: false, render: (r) => h('div', { class: 'dash-rec' }, typeTag(r.type), idCell(r)) },
-        { key: 'borrowerName', label: 'Borrower', sortable: false, render: (r) => borrowerCell(state, r) },
-        { key: 'amount', label: 'Amount', align: 'right', sortable: false, render: (r) => h('span', { class: 'num' }, formatPHP(r.amount)) },
-        { key: 'status', label: 'Status', sortable: false, render: (r) => h('div', { class: 'dash-status' }, chip(r.status), h('time', { class: 'dash-when num', attrs: { datetime: r.at } }, fmtDateTime(r.at))) },
-      ],
-    }),
-  });
-}
-
-// ---------------------------------------------------------------------------------------------
 // Reconciliation exceptions summary (8 V3 §13 types)
 
-function renderExceptions(ctx, state, { mn = false } = {}) {
+function renderExceptions(ctx, state) {
   const sum = ctx.selectors.exceptionSummary(state);
   const total = Object.values(sum).reduce((s, n) => s + n, 0);
-  const most = Math.max(1, ...Object.values(sum));
   const list = h('ul', { class: 'dash-exc', testid: 'dash-exceptions' });
   for (const type of EXCEPTION_TYPES) {
     const n = sum[type] || 0;
     list.appendChild(h('li', {},
       h('a', { href: '#/m/reconciliation', class: ['dash-exc-row', { 'is-zero': n === 0 }], testid: `exc-${type}` },
         h('span', { class: 'dash-exc-label' }, humanize(type)),
-        // Midnight only: a glowing bar, open count relative to the busiest type (decoration; the chip says it in words).
-        mn ? h('span', { class: 'mnd-exc-bar', attrs: { 'aria-hidden': 'true' } }, h('i', { style: { width: `${((n / most) * 100).toFixed(1)}%` } })) : null,
         n > 0 ? chip('open', { label: `${n} open`, size: 'md' }) : chip('resolved', { label: 'None open' }))));
   }
   return card({
     eyebrow: 'Reconciliation',
     title: 'Exceptions',
     testid: 'dash-exc-card',
-    cls: mn ? 'dash-exc-card mnd-card mnd-exc-card' : 'dash-exc-card',
+    cls: 'dash-exc-card mnd-card',
     flush: true,
     actions: h('span', { class: 'dash-exc-total num', testid: 'exc-total' }, `${total} open`),
     body: list,
@@ -149,7 +76,7 @@ function renderExceptions(ctx, state, { mn = false } = {}) {
 // ---------------------------------------------------------------------------------------------
 // Portfolio recovery bars (single series, one hue; values labelled directly)
 
-function renderRecovery(ctx, state, { mn = false } = {}) {
+function renderRecovery(ctx, state) {
   const rows = ctx.selectors.portfolioRecovery(state);
   const maxPct = Math.max(0, ...rows.map((r) => r.pct));
   const axisMax = Math.max(5, Math.ceil(maxPct / 5) * 5);
@@ -167,7 +94,7 @@ function renderRecovery(ctx, state, { mn = false } = {}) {
     eyebrow: 'Collected to date ÷ placed balance',
     title: 'Portfolio recovery',
     testid: 'dash-recovery-card',
-    cls: mn ? 'mnd-card mnd-rec-card' : '',
+    cls: 'mnd-card mnd-rec-card',
     body: h('div', {}, list,
       h('div', { class: 'rec-axis num', attrs: { 'aria-hidden': 'true' } }, h('span', {}, '0%'), h('span', {}, `${axisMax}%`))),
   });
@@ -296,23 +223,16 @@ function renderHistory(ctx, state) {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Midnight look (2026-11-26). The owner picked design option A from dist/options.html and asked for
-// it across the working demo; this is its dashboard, built from src/options/a/mba.js on the real
-// state. Everything here renders only when isMidnight(). Styles: midnight-mba-shell.css (.mnd-*).
+// The Full dashboard. V1 built this arrangement for its Midnight look (from src/options/a/mba.js, on
+// the real state); V2 keeps it as the only dashboard (design C13). Its classes keep V1's mnd-
+// prefix; their Graphite styles are in styles/theme-graphite.css.
 //
 // Testids are kept: the hero IS the "Collected this month" KPI (kpi-collected, kpi-collected-value),
 // the three other KPI tiles sit in dash-kpis, the recent list keeps recent-table / recent-<id>.
-// kpi-collected-value always holds the exact formatPHP() text (scenarios read it right after the
-// render), so its count-up is painted on an aria-hidden copy laid over it.
-//
-// Motion runs only when the screen is entered (ctx.entering, set by the shell on a route change or a
-// look switch), so a re-render (bell, role, a webhook) never replays it; it waits for the intro,
-// and is skipped under "reduce motion".
+// kpi-collected-value holds the exact formatPHP() text.
 
 const MONTHS_LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-const easeOutExpo = (t) => (t >= 1 ? 1 : 1 - 2 ** (-10 * t));
-const clamp01 = (t) => Math.max(0, Math.min(1, t));
 let mndUid = 0;
 
 /** 'Sat, Nov 21' for a 'YYYY-MM-DD' day. */
@@ -350,66 +270,12 @@ function moneyEl(centavos, { cls = null, testid = null } = {}) {
   return h('span', { class: ['mnd-money', 'num', cls], testid },
     m ? [h('span', { class: 'mc-sign' }, m[1]), h('span', { class: 'mc-whole' }, m[2]), h('span', { class: 'mc-cents' }, m[3])] : s);
 }
-function paintMoney(el, centavos) {
-  const v = Math.max(0, Math.round(centavos));
-  el.querySelector('.mc-whole').textContent = Math.floor(v / 100).toLocaleString('en-US');
-  el.querySelector('.mc-cents').textContent = `.${String(v % 100).padStart(2, '0')}`;
-}
-
-/** Runs fn once the intro splash has started to leave (or right away when there is none). */
-function afterIntro(fn) {
-  const wait = () => {
-    const s = document.querySelector('.splash');
-    if (s && !s.classList.contains('is-out')) setTimeout(wait, 120);
-    else fn();
-  };
-  wait();
-}
-
-/** paint(p) for p 0 → 1 (ease-out), once el is on screen and the intro has gone. */
-function tweenIn(el, paint, { delay = 0, duration = 1200, done = null } = {}) {
-  paint(0);
-  afterIntro(() => fx.inView(el, () => {
-    const start = performance.now() + delay;
-    const step = (now) => {
-      const t = clamp01((now - start) / duration);
-      paint(easeOutExpo(t));
-      if (t < 1) requestAnimationFrame(step);
-      else if (done) done();
-    };
-    requestAnimationFrame(step);
-  }));
-}
-
-/** fx.stagger, but it waits for the intro too. */
-function staggerIn(parent, selector, { step = 60, base = 0 } = {}) {
-  const items = [...parent.querySelectorAll(selector)];
-  items.forEach((el, i) => {
-    el.style.setProperty('--fx-i', String(i));
-    el.style.setProperty('--fx-step', `${step}ms`);
-    el.style.setProperty('--fx-base', `${base}ms`);
-    el.classList.add('fx-rise');
-  });
-  afterIntro(() => fx.inView(parent, () => items.forEach((el) => el.classList.add('fx-on'))));
-}
-
-/** A KPI figure: the exact text, or a count-up that ends on the exact text. */
-function countMoney(centavos, anim, { delay = 0 } = {}) {
-  const el = moneyEl(centavos);
-  if (anim && el.querySelector('.mc-whole')) tweenIn(el, (p) => paintMoney(el, centavos * p), { delay, duration: 1200 });
-  return el;
-}
-function countNumber(n, anim, { delay = 0 } = {}) {
-  const el = h('span', { class: 'num' }, n.toLocaleString('en-US'));
-  if (anim) tweenIn(el, (p) => { el.textContent = Math.round(n * p).toLocaleString('en-US'); }, { delay, duration: 1100 });
-  return el;
-}
 
 /**
  * The daily area chart, Nov 1 → today, with a hover / arrow-key readout. The SVG is drawn in fixed
  * chart units and stretched to the plot (non-scaling stroke); the dots and the readout are HTML,
- * placed in % so they stay round and in place at any width. Its entrance (a left-to-right sweep)
- * is CSS, keyed to the hero's fx-on class.
+ * placed in % so they stay round and in place at any width. Purple to blue on the light card, no
+ * glow (design §6); the colours are set here because they are SVG attributes.
  */
 function dailyChart(days, { best }) {
   const W = 720;
@@ -425,17 +291,18 @@ function dailyChart(days, { best }) {
   const today = days[n - 1].date;
   const label = (i) => `${dayShort(days[i].date)}${i === n - 1 ? ' (so far)' : ''}`;
 
+  // Graphite (design §6): the line runs purple → blue (the progress colours, #5B21D6 → #2F8FE0) over
+  // a faint purple wash; no glow.
   const svgEl = fx.areaChart({
-    values: vals.map((v) => Math.max(0, v)), w: W, h: H, pad: PAD, className: 'mnd-area', stroke: '#8FD8FF', fillFrom: '#3D7BFF', drawn: false,
+    values: vals.map((v) => Math.max(0, v)), w: W, h: H, pad: PAD, className: 'mnd-area', stroke: '#2F8FE0', fillFrom: '#5B21D6', drawn: false,
     label: `Daily collections, ${shortDate(days[0].date)} to ${shortDate(today)}`,
   });
   const gid = `mnd-line-${++mndUid}`;
   svgEl.querySelector('defs').append(fx.svg('linearGradient', { id: gid, gradientUnits: 'userSpaceOnUse', x1: 0, y1: 0, x2: W, y2: 0 },
-    fx.svg('stop', { offset: '0%', 'stop-color': '#B89CFF' }),
-    fx.svg('stop', { offset: '55%', 'stop-color': '#8FD8FF' }),
-    fx.svg('stop', { offset: '100%', 'stop-color': '#64C8FF' })));
+    fx.svg('stop', { offset: '0%', 'stop-color': '#5B21D6' }),
+    fx.svg('stop', { offset: '100%', 'stop-color': '#2F8FE0' })));
   svgEl.querySelector('.fx-area-line').setAttribute('stroke', `url(#${gid})`);
-  svgEl.querySelector('defs linearGradient stop')?.setAttribute('stop-opacity', '0.6');
+  svgEl.querySelector('defs linearGradient stop')?.setAttribute('stop-opacity', '0.16');
 
   const dot = (i, cls) => {
     const [x, y] = pt(i);
@@ -507,8 +374,8 @@ function dailyChart(days, { best }) {
   return box;
 }
 
-/** "Collected this month": the hero, and the kpi-collected tile in this look. */
-function renderHeroMidnight(ctx, state, k, anim) {
+/** "Collected this month": the hero, which is also the kpi-collected tile. */
+function renderHero(ctx, state, k) {
   const { clock } = ctx;
   const days = dailyCollected(state, clock);
   const vals = days.map((d) => d.amount);
@@ -520,18 +387,7 @@ function renderHeroMidnight(ctx, state, k, anim) {
   const thisMonth = MONTHS_LONG[Number(today.slice(5, 7)) - 1].slice(0, 3);
   const pct = k.collectedLastMonth ? (k.collectedThisMonth / k.collectedLastMonth) * 100 : 0;
 
-  // The exact figure (read by checks and screen readers); a count-up copy is laid over it on entry.
-  const value = moneyEl(k.collectedThisMonth, { cls: 'mnd-hero-money', testid: 'kpi-collected-value' });
-  const figure = h('div', { class: 'mnd-figure' }, value);
-  if (anim && value.querySelector('.mc-whole')) {
-    const ghost = moneyEl(k.collectedThisMonth, { cls: 'mnd-hero-money mnd-ghost' });
-    ghost.setAttribute('aria-hidden', 'true');
-    figure.classList.add('is-counting');
-    figure.append(ghost);
-    tweenIn(figure, (p) => paintMoney(ghost, k.collectedThisMonth * p), {
-      delay: 150, duration: 1500, done: () => { figure.classList.remove('is-counting'); ghost.remove(); },
-    });
-  }
+  const figure = h('div', { class: 'mnd-figure' }, moneyEl(k.collectedThisMonth, { cls: 'mnd-hero-money', testid: 'kpi-collected-value' }));
 
   const compare = k.collectedLastMonth
     ? h('div', { class: 'mnd-compare', testid: 'hero-compare' },
@@ -558,13 +414,13 @@ function renderHeroMidnight(ctx, state, k, anim) {
   return el;
 }
 
-/** The other three KPI tiles (same labels, values and notes as Classic; count-ups on entry). */
-function renderKpisMidnight(ctx, k, anim) {
+/** The other three KPI tiles (V1's labels, values and notes). They stack on phones. */
+function renderKpis(ctx, k) {
   const weekEnd = ctx.clock.addDays(ctx.clock.DEMO_TODAY, 6);
-  const row = h('div', { class: 'dash-kpis mnd-kpis', testid: 'dash-kpis', attrs: { role: 'group', 'aria-label': 'Key figures' } },
+  return h('div', { class: 'dash-kpis mnd-kpis', testid: 'dash-kpis', attrs: { role: 'group', 'aria-label': 'Key figures' } },
     kpi({
       label: 'Active arrangements',
-      value: countNumber(k.activeArrangements, anim, { delay: 250 }),
+      value: k.activeArrangements.toLocaleString('en-US'),
       sub: `+${k.newArrangementsThisMonth} activated this month`,
       tone: 'info',
       icon: 'arrangements',
@@ -572,7 +428,7 @@ function renderKpisMidnight(ctx, k, anim) {
     }),
     kpi({
       label: 'Due this week',
-      value: countMoney(k.dueThisWeek.amount, anim, { delay: 330 }),
+      value: formatPHP(k.dueThisWeek.amount),
       // Same text as Classic; the date range is kept on one line when the note wraps.
       sub: h('span', {}, `${k.dueThisWeek.count} installments · `, h('span', { class: 'mnd-nowrap' }, `${shortDate(ctx.clock.DEMO_TODAY)} – ${shortDate(weekEnd)}`)),
       tone: 'brand',
@@ -581,32 +437,12 @@ function renderKpisMidnight(ctx, k, anim) {
     }),
     kpi({
       label: 'Overdue installments',
-      value: countNumber(k.overdue.count, anim, { delay: 410 }),
+      value: k.overdue.count.toLocaleString('en-US'),
       sub: `${formatPHP(k.overdue.amount)} at risk`,
       tone: 'warn',
       icon: 'alert',
       testid: 'kpi-overdue',
     }));
-  // Phones: the tiles become a swipe row; the dots show (and jump to) the tile in view.
-  const tiles = [...row.children];
-  const dots = tiles.map((tile, i) => h('button', {
-    type: 'button',
-    class: ['mnd-dot', { 'is-on': i === 0 }],
-    testid: `kpi-dot-${i + 1}`,
-    attrs: { 'aria-label': `Show ${tile.querySelector('.kpi-label')?.textContent || `figure ${i + 1}`}`, 'aria-current': i === 0 ? 'true' : null },
-    on: { click: () => row.scrollTo({ left: tile.offsetLeft - tiles[0].offsetLeft, behavior: fx.reduced() ? 'auto' : 'smooth' }) },
-  }));
-  let raf = 0;
-  row.addEventListener('scroll', () => {
-    cancelAnimationFrame(raf);
-    raf = requestAnimationFrame(() => {
-      const span = (tiles[1]?.offsetLeft ?? 0) - tiles[0].offsetLeft || 1;
-      const end = row.scrollLeft >= row.scrollWidth - row.clientWidth - 2;
-      const idx = end ? tiles.length - 1 : Math.round(row.scrollLeft / span);
-      dots.forEach((d, i) => { d.classList.toggle('is-on', i === idx); if (i === idx) d.setAttribute('aria-current', 'true'); else d.removeAttribute('aria-current'); });
-    });
-  }, { passive: true });
-  return h('div', { class: 'mnd-kpis-wrap' }, row, h('div', { class: 'mnd-dots' }, dots));
 }
 
 /** Needs attention: the two queues waiting on a person, each opening its real screen. */
@@ -655,8 +491,8 @@ function whenShort(ctx, iso) {
   return shortDate(iso);
 }
 
-/** Recent activity as a live list: newest requests and transactions, entering one after another. */
-function renderRecentMidnight(ctx, state, anim) {
+/** Recent activity as a list: the newest requests and transactions. */
+function renderRecent(ctx, state) {
   const rows = ctx.selectors.paymentHistory(state).slice(0, 8);
   const list = h('ol', { class: 'mnd-live', testid: 'recent-table', attrs: { 'aria-label': `${rows.length} newest requests and transactions` } },
     rows.map((r, i) => h('li', { class: ['mnd-live-row', { 'is-newest': i === 0 }] },
@@ -674,7 +510,6 @@ function renderRecentMidnight(ctx, state, anim) {
           h('strong', { class: 'num' }, formatPHP(r.amount)),
           chip(r.status))))));
   if (!rows.length) list.appendChild(h('li', { class: 'mnd-live-empty' }, 'No payment activity yet.'));
-  if (anim) staggerIn(list, ':scope > li', { step: 65, base: 260 });
   return card({
     eyebrow: 'Requests and transactions',
     title: 'Recent activity',
@@ -685,18 +520,15 @@ function renderRecentMidnight(ctx, state, anim) {
   });
 }
 
-function renderMidnight(ctx, state) {
-  const anim = ctx.entering !== false && !fx.reduced();
+/** The Full dashboard (V2: the only dashboard renderer, design C13). */
+function renderDashboard(ctx) {
+  const state = ctx.store.get();
   const k = ctx.selectors.kpis(state);
-  const hero = renderHeroMidnight(ctx, state, k, anim);
-  const kpis = renderKpisMidnight(ctx, k, anim);
-  const attn = renderAttention(ctx, state);
-  const recent = renderRecentMidnight(ctx, state, anim);
-  const pair = h('div', { class: 'mnd-pair' }, renderExceptions(ctx, state, { mn: true }), renderRecovery(ctx, state, { mn: true }));
   const grid = h('div', { class: 'mnd-grid' },
-    h('div', { class: 'mnd-col-main' }, hero, kpis, pair),
-    h('div', { class: 'mnd-col-side' }, attn, recent));
-  const page = h('div', { class: 'page page-dashboard is-midnight', testid: 'dashboard' },
+    h('div', { class: 'mnd-col-main' }, renderHero(ctx, state, k), renderKpis(ctx, k),
+      h('div', { class: 'mnd-pair' }, renderExceptions(ctx, state), renderRecovery(ctx, state))),
+    h('div', { class: 'mnd-col-side' }, renderAttention(ctx, state), renderRecent(ctx, state)));
+  return h('div', { class: 'page page-dashboard', testid: 'dashboard' },
     pageHeader({
       eyebrow: 'Overview',
       title: 'Dashboard',
@@ -708,38 +540,4 @@ function renderMidnight(ctx, state) {
     }),
     grid,
     renderHistory(ctx, state));
-  // Choreography on entry: the hero first, then the side column, then the figures and detail cards.
-  if (anim) {
-    const order = [hero, attn, recent, ...kpis.querySelectorAll('.kpi'), ...pair.children];
-    order.forEach((el, i) => {
-      el.style.setProperty('--fx-i', String(i));
-      el.style.setProperty('--fx-step', '70ms');
-      el.classList.add('fx-rise');
-    });
-    afterIntro(() => fx.inView(grid, () => order.forEach((el) => el.classList.add('fx-on')), { threshold: 0.01 }));
-  }
-  return page;
 }
-
-// ---------------------------------------------------------------------------------------------
-
-function renderDashboard(ctx) {
-  const state = ctx.store.get();
-  if (isMidnight()) return renderMidnight(ctx, state);
-  return h('div', { class: 'page page-dashboard', testid: 'dashboard' },
-    pageHeader({
-      eyebrow: 'Overview',
-      title: 'Dashboard',
-      subtitle: 'Collections at a glance: money in, arrangements, what is due and what needs attention.',
-      meta: [
-        h('span', { class: 'dash-asof' }, icon('clock', { size: 16 }), h('span', { class: 'num' }, `As of ${fmtDateTime(ctx.clock.DEMO_NOW)} PHT`)),
-        tag('Demo data', { tone: 'neutral' }),
-      ],
-    }),
-    renderKpis(ctx, state),
-    h('div', { class: 'dash-grid' },
-      h('div', { class: 'dash-main' }, renderRecent(ctx, state), renderRecovery(ctx, state)),
-      h('div', { class: 'dash-side' }, renderExceptions(ctx, state))),
-    renderHistory(ctx, state));
-}
-

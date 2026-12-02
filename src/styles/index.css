@@ -1,5 +1,7 @@
 /* Entry stylesheet. Order matters: tokens → motion → base → kit → shell chrome → per-area files.
-   Per-area files are owned by their screen builders (append-only here). */
+   Per-area files are owned by their screen builders (append-only here).
+   V2 Task 4 (2026-12-03): V1's Classic (glass) and Midnight layers are gone; Graphite, V2's only look,
+   loads last and remaps V1's tokens (design §6, C7, C13). */
 @import './tokens.css';
 @import './motion.css';
 @import './base.css';
@@ -20,11 +22,5 @@
 @import './mba-settings.css';
 @import './mba-docs.css'; /* 2026-11-26 contract / agreement files */
 @import './integration.css';
-@import './theme-glass.css'; /* 2026-11-26 visual refresh; the Classic look */
 @import './fx.css';            /* shared motion classes (src/ui/fx.js) */
-/* Midnight look (2026-11-26): everything below is scoped under html[data-look="midnight"]; Classic ignores it. */
-@import './theme-midnight.css';
-@import './midnight-borrower.css';
-@import './midnight-mba-shell.css';
-@import './midnight-mba-ops.css';
-@import './midnight-mba-records.css';
+@import './theme-graphite.css'; /* V2: the Graphite look, last */
