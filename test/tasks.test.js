@@ -98,6 +98,13 @@ test('plainPaymentStatus: each case in plain words', () => {
   assert.equal(plainPaymentStatus(vals(S.requests).find((r) => r.status === 'sent')), 'Link sent, not paid yet');
   assert.equal(plainPaymentStatus(vals(S.requests).find((r) => r.status === 'opened')), 'Link sent, not paid yet');
   assert.equal(plainPaymentStatus(vals(S.requests).find((r) => r.status === 'expired' && r.replacedById)), 'Link expired; a new one was created');
+  // A request never has a link of its own (Payment requests): one not delivered yet waits on the
+  // plan's link, which is live here, so the answer must not say the borrower has no link.
+  const unsent = S.requests['MBA-REQ-000655'];
+  assert.deepEqual([unsent.accountId, unsent.status, unsent.deliveries.length], ['ac_juan', 'created', 0]);
+  assert.ok(vals(S.tokens).some((t) => t.accountId === unsent.accountId && t.status === 'active'), 'the plan’s link is live');
+  assert.equal(plainPaymentStatus(unsent), 'Not sent yet: the plan\'s link hasn\'t been sent to the borrower');
+  assert.equal(paymentLookup(S, 'MBA-REQ-000655')[0].plain, 'Not sent yet: the plan\'s link hasn\'t been sent to the borrower', 'Check a payment shows the same');
   // the payment record itself reads the same as its checkout
   const pm = vals(S.payments).find((p) => p.attemptId === 'MBA-TXN-003933');
   assert.equal(plainPaymentStatus(pm), 'Paid on 4 Oct 2026 via GCash');

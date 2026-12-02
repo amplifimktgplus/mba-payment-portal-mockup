@@ -212,7 +212,7 @@ function renderRemittances(ctx) {
     pageHeader({
       eyebrow: 'Finance',
       title: 'Remittances',
-      subtitle: 'How collected money reaches creditors. This depends on a decision MBA has not made yet, so both options are shown.',
+      subtitle: 'How collected money reaches creditors, shown both ways until MBA decides.',
       meta: tag('Decision needed — Q-01', { tone: 'warn', testid: 'q01-tag' }),
     }),
     h('div', { class: 'stack' },

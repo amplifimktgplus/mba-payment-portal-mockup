@@ -273,7 +273,7 @@ function renderList(ctx, query) {
     pageHeader({
       eyebrow: 'Collections',
       title: 'Payments',
-      subtitle: 'Every checkout attempt and verified payment (MBA-TXN), with simulated PayMongo references. A payment counts only after the webhook is verified and posted once.',
+      subtitle: 'Every checkout attempt (MBA-TXN), counted as a payment only after PayMongo’s webhook is verified and posted once.',
     }),
     h('div', { class: 'grid-4 tx-kpis' },
       kpi({ label: 'Verified payments', value: posted.length.toLocaleString('en-US'), sub: `${formatPHP(gross)} gross, net of refunds`, tone: 'ok', icon: 'check', testid: 'tx-kpi-paid' }),

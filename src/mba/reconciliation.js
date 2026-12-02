@@ -174,7 +174,7 @@ function renderList(ctx, query = {}) {
     pageHeader({
       eyebrow: 'Finance',
       title: 'Reconciliation',
-      subtitle: 'Three-way match: platform ledger, PayMongo payments and the bank deposit. Finance resolves every exception with a written reason.',
+      subtitle: 'A three-way match of the platform ledger, PayMongo payments and the bank deposit, where Finance resolves every exception with a written reason.',
       meta: h('span', { class: 'muted', testid: 'recon-last-run' }, lastRun ? `Last run ${fmtDateTime(lastRun.at)} (demo)` : 'Daily match runs at 06:00 · run it now for today’s payments'),
       actions: runButton(ctx),
     }),

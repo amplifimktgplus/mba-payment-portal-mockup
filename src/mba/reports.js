@@ -350,7 +350,7 @@ function renderReports(ctx) {
     pageHeader({
       eyebrow: 'Finance',
       title: 'Reports',
-      subtitle: 'Collections, agent performance, aging, method mix and reconciliation status. Every figure is computed from the records, so it matches the dashboard and the tables.',
+      subtitle: 'Collections, agent performance, aging, method mix and reconciliation status, computed from the same records as the dashboard and the tables.',
       meta: h('span', { class: 'muted' }, `As of ${fmtDateTime(ctx.clock.DEMO_NOW)} (demo clock)`),
     }),
     h('div', { class: 'stack' },

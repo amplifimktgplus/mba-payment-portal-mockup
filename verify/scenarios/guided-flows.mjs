@@ -2,6 +2,9 @@
 //   - Send a QR, as Agent: Home → Send a payment QR → "juan" → Sample Bank → the email preview says
 //     "Hi Juan" with no "₱" and no "Sample Bank" → Send → Sent; state has an email delivery on
 //     Juan's open request. A second send right away is refused in plain words (V1's cooldown).
+//     "Show what the borrower sees" opens the borrower's demo inbox after an email, and after an SMS
+//     (review R6) the link they would tap in it (#/b/t/<token>), each with the borrower session
+//     cleared: Juan, verified on that link just before, lands on the code check (B1).
 //   - Set up a plan, as Agent: Mark, ₱8,800 in 4 installments from 2026-12-15 → submit → pending.
 //   - Approve, as Supervisor: that plan (?account=ac_mark) → Approve → active.
 //   - Denied deep link, as Agent: #/m/task/approve shows V1's reason "Requires Supervisor".
@@ -12,6 +15,7 @@
 import { writeFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
+import { verifyFromB1, screenSel } from './borrower-happyPath.mjs';
 
 const step = (page) => page.$eval('.page-task', (n) => Number(n.dataset.step));
 
@@ -90,14 +94,43 @@ export default async function guidedFlows(page, t) {
   t.assert((await step(page)) === 2, '?account= with a paused plan opens at step 2');
   t.assert(await page.$eval('[data-testid="task-plan-ac_rosa"]', (b) => b.disabled), 'Rosa\'s disputed plan is not choosable');
   t.assert((await t.text('.task-why')).includes('Collection is paused: disputed'), 'the reason is shown');
-  // Show what the borrower sees → the Borrower view (Task 10 points it at the inbox).
+  // Show what the borrower sees → the Borrower view. After an email: the borrower's demo inbox
+  // (Task 10), where that email is.
   await t.goto('#/m/task/send-qr?account=ac_juan_dl');
   await t.click('task-next');
   await t.click('task-send');
   await t.waitFor('task-show-borrower');
   await t.click('task-show-borrower');
-  await t.waitUntil(() => window.location.hash.startsWith('#/b'));
-  await t.waitFor('[data-screen]');
+  await t.waitUntil(() => window.location.hash.startsWith('#/b/'));
+  t.assert((await hash()) === '#/b/inbox?account=ac_juan_dl', `after an email, Show what the borrower sees opened ${await hash()}`);
+  await t.waitFor('inbox');
+  await t.click('view-mba');
+  await t.waitFor('page-title');
+  // After an SMS (review R6): the inbox has no SMS, so the button opens the link the borrower would
+  // tap in it. Juan is verified on that very link first: landing on B1 proves the session was cleared.
+  const tcToken = await t.state((s) => Object.values(s.tokens).find((x) => x.accountId === 'ac_juan_tc' && x.status === 'active').token);
+  await t.goto(`#/b/t/${tcToken}`);
+  await verifyFromB1(page, t);
+  t.assert(await t.state((s) => s.borrower.verified), 'Juan is verified on the Telco Demo link');
+  await t.click('view-mba');
+  await t.waitFor('page-title');
+  await t.goto('#/m/task/send-qr?account=ac_juan_tc');
+  await t.waitFor('link-preview');
+  await t.click('task-channel-sms');
+  await t.click('task-next');
+  await t.click('task-send');
+  await t.waitFor('task-sent');
+  const smsSent = await t.text('[data-testid="task-sent"] h2');
+  t.assert(smsSent === 'Sent by SMS to ••••7310', `SMS sent: ${smsSent}`);
+  t.assert((await t.textOf('task-sent-url')) === `https://pay.example/t/${tcToken}`, `the SMS link: ${await t.textOf('task-sent-url')}`);
+  await t.click('task-show-borrower');
+  await t.waitUntil(() => window.location.hash.startsWith('#/b/'));
+  t.assert((await hash()) === `#/b/t/${tcToken}`, `after an SMS, Show what the borrower sees opened ${await hash()}, not the link in the SMS (#/b/t/${tcToken})`);
+  await t.waitFor(screenSel('B1'));
+  t.assert(!(await t.state((s) => s.borrower.verified)), 'the borrower session is cleared before the link opens');
+  t.assert(!(await t.exists('inbox')), 'an SMS send must not open the email inbox');
+  await t.screenshot('guided-sendqr-sms-borrower-1440');
+  t.log(`show borrower: email → #/b/inbox?account=ac_juan_dl; SMS → #/b/t/${tcToken} (B1, session cleared)`);
   await t.click('view-mba');
   await t.waitFor('page-title');
 

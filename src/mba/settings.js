@@ -76,7 +76,7 @@ function renderSettings(ctx) {
     pageHeader({
       eyebrow: 'System',
       title: 'Settings',
-      subtitle: 'The policies this mockup assumes. Each one is waiting for an MBA decision, so it is shown here, read-only, with its V3 reference.',
+      subtitle: 'The policies this mockup assumes, each waiting for an MBA decision.',
       meta: tag(ASSUMPTION_TAG, { tone: 'warn', testid: 'assumption-tag' }),
     }),
     h('div', { class: 'stack' },

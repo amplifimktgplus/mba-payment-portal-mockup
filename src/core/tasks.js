@@ -1,4 +1,5 @@
 // Guided tasks (V2, design §7.3; plan Task 7): the pure lookups behind #/m/task/<id>. DOM-free.
+//   accountMatcher    the search rule (name, MBA reference or mobile digits), also the top bar's
 //   findPeople        people found by name, MBA reference or mobile digits, grouped by person (C5)
 //   sendableReason    why a loan's payment plan can't be sent yet (null: it can)
 //   paymentLookup     payments, checkouts and requests by MBA-TXN / MBA-REQ number, name or mobile
@@ -23,8 +24,12 @@ export function fmtDayMonthYear(iso) {
   return `${d} ${MONTHS[m - 1]} ${y}`;
 }
 
-/** 'Juan' / 'MBA-REF-…' / '0917 123 7310' → the matcher a query stands for (null: too short). */
-function matcher(q) {
+/**
+ * 'Juan' / 'MBA-REF-…' / '0917 123 7310' → the account matcher a query stands for (null: too short):
+ * a name word prefix ("ma" → Maria, Mark; not Tomas), part of an MBA reference, or 4+ mobile digits
+ * (the note at the top). One rule for the guided tasks and the top-bar search (mba/layout.js).
+ */
+export function accountMatcher(q) {
   const s = String(q ?? '').trim().toLowerCase();
   if (s.length < 2) return null;
   const digits = /^[\d\s()+.-]+$/.test(s) ? s.replace(/\D/g, '') : '';
@@ -108,7 +113,7 @@ export function personOf(state, accountId) {
  * Each person lists every loan they have, with whether its plan can be sent.
  */
 export function findPeople(state, q) {
-  const hit = matcher(q);
+  const hit = accountMatcher(q);
   if (!hit) return [];
   const people = new Map();
   for (const acc of vals(state.accounts)) {
@@ -146,7 +151,8 @@ export function plainPaymentStatus(record) {
       case 'paid': return record.method ? `Paid on ${fmtDayMonthYear(record.paidAt)} via ${record.method}` : `Paid on ${fmtDayMonthYear(record.paidAt)}`;
       case 'expired': return record.replacedById ? 'Link expired; a new one was created' : 'Link expired; no new one was created';
       case 'cancelled': return 'Request cancelled: nothing is collected on it';
-      case 'created': return (record.deliveries || []).length ? 'Link sent, not paid yet' : 'Not sent yet: the borrower has no link for it';
+      // A request never has a link of its own: the borrower pays through the plan's one link.
+      case 'created': return (record.deliveries || []).length ? 'Link sent, not paid yet' : 'Not sent yet: the plan\'s link hasn\'t been sent to the borrower';
       default: return OPEN_REQUEST.includes(record.status) ? 'Link sent, not paid yet' : String(record.status);
     }
   }

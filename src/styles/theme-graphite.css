@@ -286,6 +286,9 @@ a.notif-item:hover { background: var(--gr-surface-2); }
 .chip { border-radius: 999px; font-weight: 600; }
 .chip-dot { border-radius: 50%; }
 .tag { border-radius: 6px; background: var(--gr-card); font-weight: 600; letter-spacing: normal; }
+/* The Borrowers list's quick filters ("N in the unassigned queue", "N disputed"; mba-accounts.css) are
+   buttons: 44px tap targets at every width (review R5), still small-type outline pills like the chips. */
+.acc-quick { min-height: 44px; padding: 0 16px; border-radius: 999px; }
 
 /* ---- cards ---------------------------------------------------------------------------------- */
 .card { background: var(--gr-card); border: 1px solid var(--gr-line); border-radius: var(--gr-radius-card); box-shadow: none; }

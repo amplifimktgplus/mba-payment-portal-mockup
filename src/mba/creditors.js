@@ -217,7 +217,7 @@ function newPage(ctx) {
       crumbs: [{ label: 'Creditors', href: '#/m/creditors' }, { label: 'Add creditor' }],
       eyebrow: 'Clients',
       title: 'Add creditor',
-      subtitle: 'Register a creditor before its first portfolio is placed. Remittance and PayMongo details wait on Q-01.',
+      subtitle: 'Register a creditor before its first portfolio is placed, leaving remittance and PayMongo details until Q-01 is decided.',
     }),
     h('div', { class: 'cr-new-layout' },
       k.card({ title: 'Creditor details', eyebrow: 'New', body: form }),

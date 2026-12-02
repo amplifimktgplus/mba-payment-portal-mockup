@@ -127,7 +127,7 @@ function renderList(ctx, query = {}) {
     pageHeader({
       eyebrow: 'Collections',
       title: 'Borrowers',
-      subtitle: 'Everyone MBA collects from: each loan, its status and who is working it. Open one to log contact, send the payment link or see its history.',
+      subtitle: 'Everyone MBA collects from, one row per loan: open one to log contact, send a payment QR or see its history.',
       meta: [
         h('span', { class: 'acc-meta num' }, `${all.length.toLocaleString('en-US')} borrowers`),
         h('button', { type: 'button', class: 'acc-quick', testid: 'quick-unassigned', on: { click: () => { Object.assign(filters, { q: '', status: '', portfolioId: '', assigneeId: '__none' }); ctx.rerender(); } } }, `${unassigned} in the unassigned queue`),

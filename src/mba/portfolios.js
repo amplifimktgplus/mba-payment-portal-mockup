@@ -409,7 +409,7 @@ function importPage(ctx, id, query = {}) {
       crumbs: [{ label: 'Portfolios', href: '#/m/portfolios' }, { label: pf.name, href: `#/m/portfolios/${id}` }, { label: 'Import accounts' }],
       eyebrow: 'Intake (V3 §5)',
       title: 'Import accounts',
-      subtitle: 'Validate a creditor file row by row: required fields, formats, amounts and duplicates. Nothing invalid is loaded.',
+      subtitle: 'Validate a creditor file row by row (required fields, formats, amounts and duplicates) so nothing invalid is loaded.',
     }),
     h('div', { class: 'pf-wiz-top' }, stepper, h('div', { class: 'pf-wiz-picker' }, pfPicker)),
     h('div', { class: 'pf-wiz' },

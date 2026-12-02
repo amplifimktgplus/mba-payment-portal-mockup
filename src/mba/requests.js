@@ -138,7 +138,7 @@ function renderList(ctx, query) {
     pageHeader({
       eyebrow: 'Collections',
       title: 'Payment requests',
-      subtitle: 'One request per installment due (MBA-REQ). The borrower always pays through the payment plan’s single link and QR, so a request never has a link of its own.',
+      subtitle: 'One request per installment due (MBA-REQ), paid through the payment plan’s single link and QR rather than a link of its own.',
     }),
     h('div', { class: 'grid-4 rq-kpis' },
       kpi({ label: 'Open requests', value: openCount.toLocaleString('en-US'), sub: `${formatPHP(openAmount)} awaiting payment`, tone: 'info', icon: 'requests', testid: 'rq-kpi-open' }),

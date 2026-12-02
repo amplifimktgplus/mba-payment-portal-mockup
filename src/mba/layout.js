@@ -12,7 +12,8 @@
 import { h, btn, icon, memo, select, toast, modal, borrowerName } from '../ui/kit.js';
 import { ROLES, ROLE_LABELS } from '../core/permissions.js';
 import { fmtDateTime } from '../core/clock.js';
-import { normalizeMobile, personAccounts } from '../core/selectors.js';
+import { personAccounts } from '../core/selectors.js';
+import { accountMatcher } from '../core/tasks.js';
 import { startTour } from '../ui/tour.js';
 
 /** The main menu (design §7.1): the four places everyone uses most. */
@@ -122,26 +123,17 @@ function renderNav(ctx, activeId) {
 }
 
 /**
- * Accounts matching a query (top 8): a name word prefix ("ma" → Maria, Mark; not Tomas), a
- * reference substring, or (V2) a run of 4+ digits, typed with or without spaces, dashes, + or a
- * local 0, against the normalised mobile number.
+ * Accounts matching a query (top 8), by the guided tasks' rule (core/tasks.js accountMatcher): a
+ * name word prefix ("ma" → Maria, Mark; not Tomas), a reference substring, or (V2) a run of 4+
+ * digits that ENDS the normalised mobile number (the last digits of ••••7310; review R8), a whole
+ * number typed in any local or international format matching too.
  */
 export function searchAccounts(state, q) {
-  const s = String(q || '').trim().toLowerCase();
-  if (s.length < 2) return [];
-  const digits = /^[\d\s()+.-]+$/.test(s) ? s.replace(/\D/g, '') : '';
-  const mobileKeys = [];
-  if (digits.length >= 4) {
-    mobileKeys.push(normalizeMobile(digits));
-    if (digits.startsWith('0')) mobileKeys.push(`63${digits.slice(1)}`); // a local number typed in part
-  }
+  const hit = accountMatcher(q);
+  if (!hit) return [];
   const out = [];
   for (const a of Object.values(state.accounts)) {
-    const name = borrowerName(a).toLowerCase();
-    const wordHit = name.startsWith(s) || name.split(/[\s.]+/).some((w) => w && w.startsWith(s));
-    const mobile = mobileKeys.length ? normalizeMobile(a.borrower?.mobile) || '' : '';
-    const mobileHit = mobileKeys.some((k) => mobile.includes(k));
-    if (wordHit || String(a.ref).toLowerCase().includes(s) || mobileHit) out.push(a);
+    if (hit(a)) out.push(a);
     if (out.length >= 8) break;
   }
   return out;

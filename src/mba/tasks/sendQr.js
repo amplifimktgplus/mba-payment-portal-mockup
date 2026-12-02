@@ -3,7 +3,8 @@
 //   chosen; the others show why, and "no plan yet" links to Set up a payment plan) → 3 check the
 //   message (Email + QR, the default, or SMS link: V1's preview, with no creditor and no amount)
 //   → 4 send (V1's sendPaymentLink; its cooldown and daily limit in plain words) → 5 sent (the QR,
-//   the delivery log, and "Show what the borrower sees": the borrower's demo inbox, Task 10).
+//   the delivery log, and "Show what the borrower sees": after an email the borrower's demo inbox,
+//   Task 10; after an SMS the link it carries).
 // ?account=<id> opens at step 3 when that loan's plan can be sent, otherwise at step 2.
 
 import { h, btn, permBtn, segmented, notice, qrSvg, icon, toast, dl, qtag, link, formatPHP, fmtDate, maskEmail, maskMobile, borrowerName } from '../../ui/kit.js';
@@ -153,9 +154,14 @@ export function render(ctx, query, T) {
   [btn('Send another', { variant: 'secondary', icon: 'qr', testid: 'task-again', onClick: () => { Object.assign(ui, fresh(ctx.store.get(), {})); T.go(ui, 1); } }),
     btn('Show what the borrower sees', {
       variant: 'primary', icon: 'phoneDevice', testid: 'task-show-borrower',
-      // V2 Task 10 (design §7.3 step 5, §8.2): the Borrower view at this borrower's demo inbox, with a
-      // fresh borrower session, so the link in the email starts at the code check (B1).
-      onClick: () => { ctx.actions.exitBorrower(ctx.store); ctx.router.go(`#/b/inbox?account=${acc.id}`); },
+      // V2 Task 10 (design §7.3 step 5, §8.2): the Borrower view with a fresh borrower session, so the
+      // link starts at the code check (B1). After an email: this borrower's demo inbox, where it is.
+      // After an SMS (review R6): the inbox holds emails only, so the link the SMS carries, which is
+      // what the borrower taps (#/b/t/<token>).
+      onClick: () => {
+        ctx.actions.exitBorrower(ctx.store);
+        ctx.router.go(r.channel === 'sms' ? `#/b/t/${r.token}` : `#/b/inbox?account=${acc.id}`);
+      },
     })],
   { final: true });
 }

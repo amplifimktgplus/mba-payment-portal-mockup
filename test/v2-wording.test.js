@@ -61,3 +61,21 @@ test('refusals say payment plan', () => {
   assert.deepEqual([notPendingReject.error, notPendingReject.message], ['not_pending', 'Only a payment plan waiting for approval can be sent back.']);
   for (const r of [notFound, notPending, notPendingReject]) assert.doesNotMatch(r.message, OLD, r.message);
 });
+
+test('MBA page headers: a title and one plain sentence (design §7.5)', () => {
+  // Every subtitle the MBA pages write as a string literal (the data lines of detail pages, such as
+  // "Juan D. · ₱2,500.00", included). A full stop, ! or ? followed by a capital starts a 2nd sentence.
+  const dir = new URL('../src/mba/', import.meta.url);
+  const subs = [];
+  for (const f of readdirSync(dir, { recursive: true }).filter((x) => x.endsWith('.js'))) {
+    const src = readFileSync(new URL(f, dir), 'utf8');
+    for (const m of src.matchAll(/subtitle:\s*(['`])((?:\\.|(?!\1)[^\\])*)\1/g)) subs.push({ f, text: m[2].replace(/\\(.)/g, '$1') });
+  }
+  assert.ok(subs.length >= 12, `subtitles found: ${subs.length}`);
+  assert.deepEqual(subs.filter((s) => /[.!?]\s+[A-Z]/.test(s.text)).map((s) => `${s.f}: ${s.text}`), []);
+  // Borrowers says what you can do from it in V2's words: a payment QR, not V1's payment link.
+  const borrowers = subs.find((s) => s.f === 'accounts.js' && s.text.startsWith('Everyone MBA collects from'));
+  assert.ok(borrowers, 'the Borrowers subtitle');
+  assert.match(borrowers.text, /send a payment QR/);
+  assert.doesNotMatch(borrowers.text, /payment link/);
+});
