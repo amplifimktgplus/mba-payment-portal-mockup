@@ -16,6 +16,7 @@ import { METHOD_MARKS, METHOD_ICONS } from './payLogos.js';
 // B3 stacked installments, the B4 glide, the B8 printer, count-ups); every screen draws one way.
 // V2 (plan Task 3): WELCOME and LOANS, after the code. Task 10: B3 and B6 lead back to the loans
 // dashboard ("All my loans") and B8 ends with "Go to my dashboard" when the person has 2+ loans.
+// Review R1: B9 and B11 lead back too ("All my loans"), so no loan's screen is a dead end.
 import { V2_SCREENS } from './v2screens.js';
 
 const EMPTY_DIGITS = () => ['', '', '', '', '', ''];
@@ -75,6 +76,7 @@ function segments(insts, currentSeq, { label }) {
  * V2 (plan Task 10, design §8.1): "All my loans", back to the loans dashboard, for a person with two
  * or more loans with MBA. B3 shows it (b3-loans); so does B6 (b6-loans), so a loan whose payment is
  * being confirmed is not a dead end: the person's other loans can still be paid (design §8.3).
+ * Review R1: B9 (b9-loans: paid in full) and B11 (b11-loans: under review, nothing due) show it too.
  */
 function allLoans(ctx, testid) {
   return btn('All my loans', {
@@ -664,6 +666,7 @@ function B9(ctx, d) {
     step: 'done',
     tone: 'ok',
     body: [
+      d.loanCount >= 2 ? allLoans(ctx, 'b9-loans') : null,
       bhead({
         mark: bmark('check', 'ok'),
         eyebrow: 'Arrangement complete',
@@ -719,6 +722,7 @@ function B11(ctx, d) {
   return bcard(ctx, {
     help: false,
     body: [
+      d.loanCount >= 2 ? allLoans(ctx, 'b11-loans') : null,
       bhead({
         mark: bmark(disputed ? 'shield' : 'check', disputed ? 'info' : 'neutral'),
         eyebrow: disputed ? 'Under review' : 'Nothing due',

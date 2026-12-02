@@ -84,6 +84,21 @@ export function startCheckout(store, { method, outcome = 'success' } = {}) {
 }
 
 /**
+ * Review R2 (design §8.3): whether the borrower is looking at this attempt when its result arrives:
+ * its checking screen (B5 with this attempt), or its own loan's screen (B6 while it is being
+ * confirmed, or B3). Only then does the result move them (B7 / B8 / B9). Anywhere else (the loans
+ * dashboard, another loan's checkout or confirmation, Welcome) the screen and the loan on it stay,
+ * and the loan's card shows the new state by itself. Demo tools "Auto" keeps confirming a pending
+ * payment after the borrower has left its B6, so another loan's checkout must not turn into it.
+ */
+function borrowerOnAttempt(state, att) {
+  if (!borrowerAccounts(state).some((a) => a.id === att.accountId)) return false;
+  const { screen } = borrowerScreen(state);
+  if (screen === 'B5') return state.borrower.attemptId === att.id;
+  return (screen === 'B6' || screen === 'B3') && activeLoanAccount(state)?.id === att.accountId;
+}
+
+/**
  * Simulated webhook: received → signature_valid → not_duplicate → verified_api → posted | failed_recorded.
  * 'paid' posts the payment exactly once and updates installment, request, arrangement, account.
  */
@@ -93,6 +108,7 @@ export function deliverWebhook(store, attemptId, kind) {
   if (!att0) return fail('not_found', 'Attempt not found.');
   if (!['paid', 'failed'].includes(kind)) return fail('bad_kind', 'Unknown webhook kind.');
   if (att0.status !== 'pending') return fail('not_pending', 'This attempt already has a final status.');
+  const watching = borrowerOnAttempt(s, att0); // the borrower's screen before this result
   return store.set((d) => {
     const at = stamp(d);
     const att = d.attempts[attemptId];
@@ -102,16 +118,15 @@ export function deliverWebhook(store, attemptId, kind) {
     const names = ['received', 'signature_valid', 'not_duplicate', 'verified_api', kind === 'paid' ? 'posted' : 'failed_recorded'];
     const steps = names.map((name, i) => ({ name, ok: true, at: i === 0 ? at : stamp(d) }));
     d.webhookEvents[evId] = { id: evId, attemptId, kind, receivedAt: at, steps };
-    // V2 (design §8.3): the attempt is this borrower's when it is on any loan of the verified person.
-    // The result screen then shows that loan (loanId), so its plan and its receipt always match.
-    const onThisBorrower = borrowerAccounts(d).some((a) => a.id === acc.id);
+    // V2 (design §8.3): the result screen shows this attempt's loan (loanId), so its plan and its
+    // receipt always match. Review R2: only when the borrower is looking at this attempt (watching).
     const name = borrowerName(acc);
 
     if (kind === 'failed') {
       att.status = 'failed';
       att.failureReason = att.outcome === 'failed' || !att.outcome ? DEFAULT_FAIL : 'Payment not completed (simulated)';
       att.history.push({ status: 'failed', at });
-      if (onThisBorrower) { d.borrower.loanId = acc.id; d.borrower.screenOverride = 'B7'; d.borrower.attemptId = attemptId; }
+      if (watching) { d.borrower.loanId = acc.id; d.borrower.screenOverride = 'B7'; d.borrower.attemptId = attemptId; }
       appendAudit(d, { role: 'system', action: 'webhook.failed', target: attemptId, accountId: acc.id, detail: att.failureReason, before: 'pending', after: 'failed' });
       return ok({ eventId: evId });
     }
@@ -165,7 +180,7 @@ export function deliverWebhook(store, attemptId, kind) {
     appendAudit(d, { role: 'system', action: 'webhook.paid', target: attemptId, accountId: acc.id, detail: `Verified and posted once · ${formatPHP(pay.gross)} · ${pay.method}`, before: 'pending', after: 'paid' });
     pushNotification(d, `Payment verified: ${name} ${formatPHP(pay.gross)}`, `#/m/transactions/${attemptId}`, at);
     if (completed) pushNotification(d, `Payment plan completed: ${name} — account settled`, `#/m/accounts/${acc.id}`, at);
-    if (onThisBorrower) { d.borrower.loanId = acc.id; d.borrower.screenOverride = completed ? 'B9' : 'B8'; d.borrower.attemptId = attemptId; }
+    if (watching) { d.borrower.loanId = acc.id; d.borrower.screenOverride = completed ? 'B9' : 'B8'; d.borrower.attemptId = attemptId; }
     return ok({ eventId: evId, paymentId: pay.id, completed });
   });
 }

@@ -4,13 +4,16 @@
 //   - Pending on one loan: Demo tools → pending resolution Manual → pay Sample Bank with outcome
 //     Pending → B6 → All my loans → Sample Bank says "Being confirmed" and has no Pay, while Demo
 //     Lender can still be paid. Tapping the pending loan opens its own screen (B6), not checkout.
+//     Review R3: Demo Lender, paid above with its next installment due 12 Jan, shows "Paid for this
+//     month" instead of Pay on its card, so it is paid from its own plan (B3 → Pay now → B4).
 //   - Maria, one loan: Welcome says "Your payment plan is ready." with no See all my loans; after
 //     paying, B8 ends with V1's Done ("Back to my arrangement", back to B3) and no Go to my dashboard.
+// codeToWelcome and payOnB4 are shared with multi-loan-states.mjs.
 
 import { openHero, latestCode, screenSel } from './borrower-happyPath.mjs';
 
 /** From B1: send the code and type it. Lands on Welcome, which this scenario uses itself. */
-async function codeToWelcome(page, t) {
+export async function codeToWelcome(page, t) {
   await t.waitFor(screenSel('B1'));
   await t.click('b1-continue');
   await t.waitFor('otp-toast');
@@ -23,7 +26,7 @@ async function codeToWelcome(page, t) {
 }
 
 /** On B4: GCash, the given demo outcome, then Pay. */
-async function payOnB4(t, outcome) {
+export async function payOnB4(t, outcome) {
   await t.click('method-gcash');
   await t.click(`outcome-${outcome}`);
   await t.click('checkout-pay');
@@ -78,12 +81,25 @@ export default async function multiLoan(page, t) {
   const sb = await t.textOf('loan-ac_juan');
   t.assert(sb.includes('Being confirmed'), `Sample Bank while pending: ${sb}`);
   t.assert(!(await t.exists('loan-pay-ac_juan')), 'Sample Bank must not offer Pay while its payment is being confirmed');
-  t.assert(await t.exists('loan-pay-ac_juan_dl'), 'Demo Lender can still be paid');
   t.assert(await t.exists('loan-pay-ac_juan_tc'), 'Telco Demo can still be paid');
+  // Review R3: Demo Lender was paid for this month above (next due 12 Jan): a chip, not Pay, on its
+  // card; Sample Bank's pending payment does not block it, so its own plan still takes a payment.
+  t.assert((await t.textOf('loan-status-ac_juan_dl')) === 'Paid for this month', `Demo Lender's chip: ${await t.textOf('loan-status-ac_juan_dl')}`);
+  t.assert(!(await t.exists('loan-pay-ac_juan_dl')), 'Demo Lender, paid for this month, has no Pay on its card');
   await t.screenshot('multi-loan-pending-1440', { fullPage: true });
+  await t.click('loan-open-ac_juan_dl');
+  await t.waitFor(screenSel('B3'));
+  t.assert(await page.$eval('[data-testid="pay-now"]', (b) => !b.disabled), 'Demo Lender can still be paid: Pay now is on its plan');
+  await t.click('pay-now');
+  await t.waitFor(screenSel('B4'));
+  t.assert((await t.textOf('checkout-amount')) === '₱1,800.00', `Demo Lender B4 amount: ${await t.textOf('checkout-amount')}`);
+  await t.click('checkout-cancel');
+  await t.waitFor(screenSel('B3'));
+  await t.click('b3-loans');
+  await t.waitFor(screenSel('LOANS'));
   await t.click('loan-open-ac_juan');
   await t.waitFor(screenSel('B6'));
-  t.log('pending on Sample Bank: no Pay there; Demo Lender and Telco Demo still payable');
+  t.log('pending on Sample Bank: no Pay there; Demo Lender (paid for this month) and Telco Demo still payable');
 
   // ---------------------------------------------------------------- Maria, one loan
   await openHero(t, 'maria');

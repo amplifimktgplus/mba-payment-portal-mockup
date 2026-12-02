@@ -234,7 +234,8 @@ const TASKS = [
  * Task 10 (design §8): the borrower's demo inbox (one email; empty), Welcome for one loan (Maria), the
  * loans dashboard with a payment being confirmed, and B3 / B6 / B8 for one loan and for several
  * (b-WELCOME, b-LOANS, b-B3 and b-B8 above are Juan's: three loans). --only b- keeps every borrower
- * target.
+ * target. Review fixes R1 and R3 add Juan's B9 and B11 with All my loans, and the dashboard with the
+ * "Paid for this month" and "Paid in full" chips.
  */
 const JOURNEY = [
   {
@@ -281,6 +282,61 @@ const JOURNEY = [
       a.finishWelcome(store, 'settle');
       const r = a.startCheckout(store, { method: 'GCash', outcome: 'success' });
       a.deliverWebhook(store, r.attemptId, 'paid'); // one loan: V1's Back to my arrangement
+    },
+  },
+  // Review R1: Juan's Telco Demo loan paid off (3 × ₱900) → B9, with All my loans (b9-loans).
+  {
+    id: 'b-B9-juan',
+    hash: link('juan'),
+    expect: ['All my loans', 'Telco Demo (demo)'],
+    setup: async ({ store, ctx }) => {
+      const a = ctx.actions;
+      await window.__V2V__.verify();
+      a.finishWelcome(store, 'loans');
+      for (let i = 0; i < 3; i++) {
+        a.selectLoan(store, 'ac_juan_tc');
+        a.beginCheckout(store);
+        const r = a.startCheckout(store, { method: 'GCash', outcome: 'success' });
+        if (!r.ok) throw new Error(`v2-visual: startCheckout ${r.error}`);
+        a.deliverWebhook(store, r.attemptId, 'paid');
+      }
+      await window.__V2V__.until(() => document.querySelector('[data-testid="b9-loans"]'));
+    },
+  },
+  // Review R1: MBA marks Juan's Telco Demo loan disputed; its card opens B11, with All my loans (b11-loans).
+  {
+    id: 'b-B11-juan',
+    hash: link('juan'),
+    expect: ['All my loans', 'Your account is under review'],
+    setup: async ({ store, ctx }) => {
+      const a = ctx.actions;
+      const d = a.markDisputed(store, 'ac_juan_tc', 'Borrower disputes the debt'); // as Agent, the demo's role
+      if (!d.ok) throw new Error(`v2-visual: markDisputed ${d.error}`);
+      await window.__V2V__.verify();
+      a.finishWelcome(store, 'loans');
+      a.selectLoan(store, 'ac_juan_tc');
+      await window.__V2V__.until(() => document.querySelector('[data-testid="b11-loans"]'));
+    },
+  },
+  // Review R3: the dashboard after the presenter's payment (Sample Bank: Paid for this month) with Telco
+  // Demo paid off (Paid in full); Demo Lender still offers Pay.
+  {
+    id: 'b-LOANS-paid',
+    hash: link('juan'),
+    expect: ['Paid for this month', 'Paid in full', LONGEST.creditor],
+    setup: async ({ store, ctx }) => {
+      const a = ctx.actions;
+      await window.__V2V__.verify();
+      a.finishWelcome(store, 'loans');
+      for (const id of ['ac_juan', 'ac_juan_tc', 'ac_juan_tc', 'ac_juan_tc']) {
+        a.selectLoan(store, id);
+        a.beginCheckout(store);
+        const r = a.startCheckout(store, { method: 'GCash', outcome: 'success' });
+        if (!r.ok) throw new Error(`v2-visual: startCheckout ${r.error}`);
+        a.deliverWebhook(store, r.attemptId, 'paid');
+      }
+      a.showLoans(store);
+      await window.__V2V__.until(() => document.querySelector('[data-testid="loan-status-ac_juan"]'));
     },
   },
 ];

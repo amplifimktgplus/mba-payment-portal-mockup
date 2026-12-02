@@ -9,6 +9,8 @@
 //   pending → back to the arrangement's live state, which is B6 while the attempt is pending.
 // - B6 with Demo tools "Auto": deliverWebhook(paid) pendingDelayMs after the attempt started.
 //   "Manual": no call; MBA view → Transactions resolves it.
+//   The timer keeps running after the borrower leaves B6 (the provider confirms on its own); the
+//   result moves the borrower only if they are still on that payment (review R2, deliverWebhook).
 // Timers are keyed by attempt and re-armed on render, so a reload mid-flow still resolves.
 //
 // V2 Task 4 (design C13): V1's Midnight-only "verified" hold on the code screen and the screen

@@ -2,7 +2,7 @@
 // the arrangement's current state. Nothing that reveals a debt is returned before OTP.
 // V2 (design §8): after the code the session covers every loan of the person (WELCOME, LOANS).
 import { POLICIES, payeeLine } from '../config.js';
-import { addMinutes, msBetween } from '../clock.js';
+import { addMinutes, msBetween, daysBetween, DEMO_TODAY } from '../clock.js';
 import { maskMobile, maskTail } from '../format.js';
 import { mulberry32, hashStr } from '../rng.js';
 import { currentArrangement, currentOpenRequest, arrangementProgress, installmentsOf, personAccounts } from '../selectors.js';
@@ -308,12 +308,28 @@ function welcomeView(state, acc, loanCount) {
   };
 }
 
-/** LOANS data: one row per loan, nearest due date first (no date last), then by account id. */
+/**
+ * Review R3 (design §8.1, "paid for this month"; the rule decided for the review): a loan with at
+ * least one installment paid whose next unpaid installment is due more than 30 days after the demo
+ * date (DEMO_TODAY). Only the loans dashboard uses it: that loan's card shows a chip instead of Pay.
+ * Welcome and the loan's own plan (B3, where Pay now still works as in V1) keep their logic.
+ */
+const PAID_AHEAD_DAYS = 30;
+function paidForThisMonth(view) {
+  const { paidCount, next } = view.progress;
+  return paidCount >= 1 && !!next && daysBetween(DEMO_TODAY, next.dueDate) > PAID_AHEAD_DAYS;
+}
+
+/**
+ * LOANS data: one row per loan, nearest due date first (no date last), then by account id. A row's
+ * state is loanState's, except that a loan due but already paid for this month is 'paid' (review R3).
+ */
 function loansView(state, acc, accounts) {
   let totalRemaining = 0;
   const loans = accounts.map((a) => {
-    const { state: st, view } = loanState(state, a);
+    const { state: base, view } = loanState(state, a);
     if (view) totalRemaining += view.remaining;
+    const st = base === 'due' && paidForThisMonth(view) ? 'paid' : base;
     return {
       accountId: a.id,
       creditorName: state.creditors[a.creditorId]?.name ?? '',
@@ -336,6 +352,7 @@ function loansView(state, acc, accounts) {
  * · V2: WELCOME once per verified session · V2: LOANS when asked for and the person has 2+ loans
  * · then, for the loan on screen (activeLoanAccount): B4/B5/B7/B8/B9 set by checkout actions
  * · B11 disputed or nothing active · B6 pending · B9 completed · B3 otherwise.
+ * B3, B8, B9 and B11 data carry loanCount (the person's loans), for their way back to LOANS.
  */
 export function borrowerScreen(state) {
   const b = state.borrower;
@@ -364,15 +381,16 @@ export function borrowerScreen(state) {
   if (view && ov === 'B4' && !pending) return { screen: 'B4', data: view };
   if (view && ['B5', 'B7', 'B8', 'B9'].includes(ov) && b.attemptId) {
     const data = { ...view, attempt: attemptView(state, b.attemptId) };
-    if (ov === 'B8') data.loanCount = loanCount;
+    if (ov === 'B8' || ov === 'B9') data.loanCount = loanCount;
     return { screen: ov, data };
   }
-  if (loan.status === 'disputed') return { screen: 'B11', data: { reason: 'disputed', firstName: loan.borrower.first } };
-  if (!view) return { screen: 'B11', data: { reason: 'none', firstName: loan.borrower.first } };
+  // Review R1: B11 and B9 carry loanCount too, so with 2+ loans they lead back to the dashboard.
+  if (loan.status === 'disputed') return { screen: 'B11', data: { reason: 'disputed', firstName: loan.borrower.first, loanCount } };
+  if (!view) return { screen: 'B11', data: { reason: 'none', firstName: loan.borrower.first, loanCount } };
   if (pending) return { screen: 'B6', data: { ...view, attemptId: pending.id, attempt: attemptView(state, pending.id) } };
   if (arr.status === 'completed') {
     const lastPay = Object.values(state.payments).filter((p) => p.accountId === loan.id && !p.refunded).sort((x, y) => (x.paidAt < y.paidAt ? 1 : -1))[0];
-    return { screen: 'B9', data: { ...view, attempt: lastPay ? attemptView(state, lastPay.attemptId) : null } };
+    return { screen: 'B9', data: { ...view, attempt: lastPay ? attemptView(state, lastPay.attemptId) : null, loanCount } };
   }
   return { screen: 'B3', data: { ...view, loanCount } };
 }

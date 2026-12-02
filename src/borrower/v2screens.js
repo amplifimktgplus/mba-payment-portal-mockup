@@ -5,7 +5,8 @@
 //   (welcome-primary) and, for two or more loans, "See all my loans".
 // - Loans has one graphite summary panel (.gr-panel: "You have N loans", what is left on all of
 //   them), then one light card per loan, nearest due first: creditor, amount due, "Due <d MMM>",
-//   "n of m paid", and Pay or a status chip. Tapping a card opens that loan (selectLoan → its B3).
+//   "n of m paid", and Pay or a status chip ("Paid for this month" since review R3). Tapping a card
+//   opens that loan (selectLoan → its own screen: B3, or B6 / B9 / B11).
 // Data comes from actions.borrowerScreen(state); every change goes through core actions
 // (finishWelcome, showLoans, selectLoan, beginCheckout). Both screens come after the code, so the
 // creditor and amounts may show. Contact MBA Support stays on both (the card's help row).
@@ -51,9 +52,14 @@ function WELCOME(ctx, d) {
   });
 }
 
-/** The chip a loan shows instead of Pay (design §8.1: being confirmed, paid, under review). */
+/**
+ * The chip a loan shows instead of Pay (design §8.1: being confirmed, paid for this month, under
+ * review). Review R3: 'paid' is a loan already paid for this month (its next installment is due more
+ * than 30 days out); its own plan (B3) still takes a payment.
+ */
 const LOAN_STATUS = Object.freeze({
   pending: ['pending', 'Being confirmed'],
+  paid: ['paid', 'Paid for this month'],
   review: ['in_review', 'Under review'],
   completed: ['completed', 'Paid in full'],
   none: ['none', 'No payment due'],
@@ -67,9 +73,9 @@ function loanCard(ctx, l) {
     warn(r.ok ? actions.beginCheckout(store) : r);
   };
   const status = LOAN_STATUS[l.state];
-  // The amount and date belong to a payment that is due now or being confirmed; a loan under
-  // review, paid in full or without a plan shows its chip only.
-  const showDue = l.state === 'due' || l.state === 'pending';
+  // The amount and date belong to a payment that is due now, being confirmed, or next after one
+  // already paid for this month; a loan under review, paid in full or without a plan shows its chip only.
+  const showDue = l.state === 'due' || l.state === 'pending' || l.state === 'paid';
   return h('li', { class: ['bloan', `is-${l.state}`], testid: `loan-${l.accountId}`, dataset: { state: l.state } },
     h('h2', { class: 'bloan-name' },
       // The card's own button: stretched over the whole card (CSS), so tapping the card opens the loan.

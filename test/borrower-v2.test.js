@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { createSeedState, HEROES } from '../src/data/seed.js';
 import { createStore, nowOf } from '../src/core/store.js';
 import * as A from '../src/core/actions/index.js';
-import { addMinutes } from '../src/core/clock.js';
+import { addMinutes, addDays, DEMO_TODAY } from '../src/core/clock.js';
 import { inboxEmails } from '../src/core/selectors.js';
 import { QR_BASE } from '../src/core/config.js';
 
@@ -32,6 +32,18 @@ function verifiedHero(st, key) {
   return st;
 }
 const verifiedJuan = (st = mk()) => verifiedHero(st, 'juan');
+
+/** Pays the next installment of one of the person's loans from its own screen (B3 → B4 → B5 → paid). */
+function payLoan(st, accountId) {
+  assert.equal(A.selectLoan(st, accountId).ok, true);
+  assert.equal(screenOf(st).screen, 'B3');
+  assert.equal(A.beginCheckout(st).ok, true);
+  const r = A.startCheckout(st, { method: 'GCash', outcome: 'success' });
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.equal(A.deliverWebhook(st, r.attemptId, 'paid').ok, true);
+  return r.attemptId;
+}
+const loansById = (st) => Object.fromEntries(screenOf(st).data.loans.map((l) => [l.accountId, l]));
 
 test('after the code Juan sees Welcome: 3 loans, settle ₱2,500', () => {
   const scr = screenOf(verifiedJuan());
@@ -121,13 +133,20 @@ test('pending blocks only its own loan', () => {
   assert.equal(A.selectLoan(st, 'ac_juan_dl').ok, true);
   assert.equal(screenOf(st).screen, 'B3');
   assert.equal(A.beginCheckout(st).ok, true);
-  assert.equal(A.startCheckout(st, { method: 'Maya' }).ok, true);
-  // when the Sample Bank payment is confirmed meanwhile, its confirmation shows Sample Bank's plan
+  const dl = A.startCheckout(st, { method: 'Maya' });
+  assert.equal(dl.ok, true, JSON.stringify(dl));
+  // Review R2: when the Sample Bank payment is confirmed meanwhile, the Demo Lender payment being
+  // checked stays on screen (it used to turn into Sample Bank's confirmation); its own result follows.
   assert.equal(A.deliverWebhook(st, p.attemptId, 'paid').ok, true);
+  const b5 = screenOf(st);
+  assert.equal(b5.screen, 'B5');
+  assert.equal(b5.data.attempt.attemptId, dl.attemptId);
+  assert.equal(b5.data.arrangementId, 'ar_juan_dl');
+  assert.equal(A.deliverWebhook(st, dl.attemptId, 'paid').ok, true);
   const b8 = screenOf(st);
   assert.equal(b8.screen, 'B8');
-  assert.equal(b8.data.attempt.attemptId, p.attemptId);
-  assert.equal(b8.data.arrangementId, 'ar_juan');
+  assert.equal(b8.data.attempt.attemptId, dl.attemptId);
+  assert.equal(b8.data.arrangementId, 'ar_juan_dl');
 });
 
 test('a borrower cannot open someone else\'s loan', () => {
@@ -236,4 +255,196 @@ test('the demo inbox: every email to the person, newest first, with its link', (
   const maria = inboxEmails(st.get(), 'ac_maria');
   assert.ok(maria.length >= 1 && maria.every((e) => e.accountId === 'ac_maria' && e.token === hero('maria').token), JSON.stringify(maria));
   assert.deepEqual(inboxEmails(st.get(), 'ac_nobody'), []);
+});
+
+// ------------------------------------------------------------------------------------------------
+// Review fixes R1–R3 (independent review of 5591fe3): the borrower journey with several loans.
+
+// R1 (design §8.1): with two or more loans, a loan's B11 (under review, nothing due) and B9 (paid in
+// full) lead back to the loans dashboard as B3 and B6 do: their data carry the loan count, and the
+// screens show "All my loans" from 2. With one loan they stay as in V1.
+test('review R1: B11 and B9 carry the loan count, so they lead back to the dashboard', () => {
+  // MBA marks the Telco loan disputed; Juan taps its card (Under review) → B11
+  const st = verifiedJuan();
+  assert.equal(A.markDisputed(st, 'ac_juan_tc', 'Borrower disputes the debt').ok, true);
+  assert.equal(A.finishWelcome(st, 'loans').ok, true);
+  assert.equal(loansById(st).ac_juan_tc.state, 'review');
+  assert.equal(A.selectLoan(st, 'ac_juan_tc').ok, true);
+  const b11 = screenOf(st);
+  assert.equal(b11.screen, 'B11');
+  assert.deepEqual(b11.data, { reason: 'disputed', firstName: 'Juan', loanCount: 3 });
+  assert.equal(A.showLoans(st).ok, true);
+  assert.equal(screenOf(st).screen, 'LOANS');
+  // a plan MBA cancels: its card says No payment due → B11 (nothing due), with the loan count too
+  assert.equal(A.setRole(st, 'supervisor').ok, true);
+  assert.equal(A.cancelArrangement(st, 'ar_juan_dl').ok, true);
+  assert.equal(loansById(st).ac_juan_dl.state, 'none');
+  assert.equal(A.selectLoan(st, 'ac_juan_dl').ok, true);
+  assert.deepEqual(screenOf(st), { screen: 'B11', data: { reason: 'none', firstName: 'Juan', loanCount: 3 } });
+
+  // Juan pays the Telco loan off from the dashboard (3 × ₱900) → B9, which carries the loan count
+  const st2 = verifiedJuan();
+  A.finishWelcome(st2, 'loans');
+  const paid = [payLoan(st2, 'ac_juan_tc'), payLoan(st2, 'ac_juan_tc'), payLoan(st2, 'ac_juan_tc')];
+  const b9 = screenOf(st2);
+  assert.equal(b9.screen, 'B9');
+  assert.equal(b9.data.arrangementId, 'ar_juan_tc');
+  assert.equal(b9.data.attempt.attemptId, paid[2]);
+  assert.equal(b9.data.loanCount, 3);
+  assert.equal(A.showLoans(st2).ok, true);
+  assert.equal(loansById(st2).ac_juan_tc.state, 'completed');
+  // its card (Paid in full) opens B9 again, still with the loan count
+  assert.equal(A.selectLoan(st2, 'ac_juan_tc').ok, true);
+  assert.equal(screenOf(st2).screen, 'B9');
+  assert.equal(screenOf(st2).data.loanCount, 3);
+  assert.equal(A.showLoans(st2).ok, true);
+  assert.equal(screenOf(st2).screen, 'LOANS');
+
+  // one loan: Rosa's B11 and Ana's B9 count 1, so they show no way back to a dashboard
+  const rosa = verifiedHero(mk(), 'rosa');
+  A.finishWelcome(rosa, 'continue');
+  assert.equal(screenOf(rosa).screen, 'B11');
+  assert.equal(screenOf(rosa).data.loanCount, 1);
+  const ana = verifiedHero(mk(), 'ana');
+  A.finishWelcome(ana, 'settle');
+  const last = A.startCheckout(ana, { method: 'GCash' });
+  assert.equal(A.deliverWebhook(ana, last.attemptId, 'paid').ok, true);
+  assert.equal(screenOf(ana).screen, 'B9');
+  assert.equal(screenOf(ana).data.loanCount, 1);
+});
+
+// R2 (design §8.3): a payment's result moves the borrower only while they are looking at that payment:
+// its checking screen (B5) or its own loan's screen (B6, or B3). A payment confirmed on another loan
+// (Demo tools "Auto" keeps confirming after the borrower has left B6) leaves the screen and the loan
+// on it alone; that loan's card shows the new state by itself.
+test('review R2: a payment confirmed on another loan leaves the screen alone', () => {
+  const st = verifiedJuan();
+  A.finishWelcome(st, 'settle');
+  const sb = A.startCheckout(st, { method: 'GCash', outcome: 'pending' });
+  assert.equal(sb.ok, true, JSON.stringify(sb));
+  A.clearScreenOverride(st); // B5 gives way to B6: Sample Bank, being confirmed
+  assert.equal(A.showLoans(st).ok, true);
+  // Demo Lender's checkout is open (B4) when Sample Bank's payment is confirmed
+  assert.equal(A.selectLoan(st, 'ac_juan_dl').ok, true);
+  assert.equal(A.beginCheckout(st).ok, true);
+  assert.equal(A.deliverWebhook(st, sb.attemptId, 'paid').ok, true);
+  assert.equal(st.get().attempts[sb.attemptId].status, 'paid');
+  const b4 = screenOf(st);
+  assert.equal(b4.screen, 'B4');
+  assert.equal(b4.data.arrangementId, 'ar_juan_dl');
+  assert.equal(b4.data.amountDue, 180000);
+  assert.equal(st.get().borrower.loanId, 'ac_juan_dl');
+
+  // on the dashboard, a confirmed or a failed payment changes only its own card
+  const st2 = verifiedJuan();
+  A.finishWelcome(st2, 'settle');
+  const p2 = A.startCheckout(st2, { method: 'GCash', outcome: 'pending' });
+  A.clearScreenOverride(st2);
+  assert.equal(A.showLoans(st2).ok, true);
+  assert.equal(loansById(st2).ac_juan.state, 'pending');
+  assert.equal(A.deliverWebhook(st2, p2.attemptId, 'paid').ok, true);
+  assert.equal(screenOf(st2).screen, 'LOANS');
+  assert.equal(loansById(st2).ac_juan.paidCount, 3);
+  assert.notEqual(loansById(st2).ac_juan.state, 'pending');
+  assert.equal(A.selectLoan(st2, 'ac_juan_tc').ok, true);
+  assert.equal(A.beginCheckout(st2).ok, true);
+  const tc = A.startCheckout(st2, { method: 'Maya', outcome: 'pending' });
+  A.clearScreenOverride(st2); // B6: Telco, being confirmed
+  assert.equal(A.showLoans(st2).ok, true);
+  assert.equal(A.deliverWebhook(st2, tc.attemptId, 'failed').ok, true);
+  assert.equal(screenOf(st2).screen, 'LOANS');
+  assert.equal(loansById(st2).ac_juan_tc.state, 'due');
+  assert.equal(loansById(st2).ac_juan_tc.canPay, true);
+  assert.equal(st2.get().borrower.loanId, 'ac_juan_tc'); // the last loan opened, unchanged
+});
+
+test('review R2: the borrower watching a payment still sees its result', () => {
+  const st = verifiedJuan();
+  A.finishWelcome(st, 'loans');
+  assert.equal(A.selectLoan(st, 'ac_juan_dl').ok, true); // another loan first
+  assert.equal(A.showLoans(st).ok, true);
+  // on the loan's own screen while it is being confirmed (B6) → its confirmation, with its own plan
+  assert.equal(A.selectLoan(st, 'ac_juan').ok, true);
+  assert.equal(A.beginCheckout(st).ok, true);
+  const sb = A.startCheckout(st, { method: 'GCash', outcome: 'pending' });
+  A.clearScreenOverride(st);
+  assert.equal(screenOf(st).screen, 'B6');
+  assert.equal(A.deliverWebhook(st, sb.attemptId, 'paid').ok, true);
+  const b8 = screenOf(st);
+  assert.equal(b8.screen, 'B8');
+  assert.equal(b8.data.attempt.attemptId, sb.attemptId);
+  assert.equal(b8.data.arrangementId, 'ar_juan');
+  assert.equal(b8.data.loanCount, 3);
+  // on its checking screen (B5): a failed payment → B7 for that loan
+  assert.equal(A.selectLoan(st, 'ac_juan_tc').ok, true);
+  assert.equal(A.beginCheckout(st).ok, true);
+  const tc = A.startCheckout(st, { method: 'Card', outcome: 'failed' });
+  assert.equal(screenOf(st).screen, 'B5');
+  assert.equal(A.deliverWebhook(st, tc.attemptId, 'failed').ok, true);
+  const b7 = screenOf(st);
+  assert.equal(b7.screen, 'B7');
+  assert.equal(b7.data.arrangementId, 'ar_juan_tc');
+  assert.equal(b7.data.attempt.attemptId, tc.attemptId);
+});
+
+// R3 (design §8.1 "paid for this month"; the rule decided for the review): on the loans dashboard a
+// loan is 'paid' when at least one of its installments is paid and its next unpaid installment is due
+// more than 30 days after the demo date (DEMO_TODAY). Its card keeps the amount, date and progress
+// but offers no Pay; its own screen (B3) still takes the payment, as in V1. Welcome and B3 keep their
+// logic, and the dashboard keeps nearest due first.
+test('review R3: right after the presenter pays, Sample Bank shows paid for this month', () => {
+  const st = verifiedJuan();
+  assert.equal(A.finishWelcome(st, 'settle').ok, true);
+  const r = A.startCheckout(st, { method: 'GCash', outcome: 'success' });
+  assert.equal(A.deliverWebhook(st, r.attemptId, 'paid').ok, true); // the 5 Dec installment
+  assert.equal(A.showLoans(st).ok, true);
+  assert.deepEqual(screenOf(st).data.loans, [
+    { accountId: 'ac_juan_dl', creditorName: 'Demo Lender (demo)', amountDue: 180000, dueDate: '2026-12-12', paidCount: 0, count: 4, state: 'due', canPay: true },
+    { accountId: 'ac_juan_tc', creditorName: 'Telco Demo (demo)', amountDue: 90000, dueDate: '2026-12-18', paidCount: 0, count: 3, state: 'due', canPay: true },
+    { accountId: 'ac_juan', creditorName: 'Sample Bank (demo)', amountDue: 250000, dueDate: '2027-01-05', paidCount: 3, count: 6, state: 'paid', canPay: false },
+  ]);
+  // Welcome keeps its logic: a new verified session still offers to settle the 5 Jan installment
+  A.exitBorrower(st);
+  verifiedJuan(st);
+  const w = screenOf(st);
+  assert.equal(w.screen, 'WELCOME');
+  assert.equal(w.data.primary, 'settle');
+  assert.equal(w.data.amountDue, 250000);
+  // tapping the card still opens its plan (B3), where V1's Pay now still works
+  assert.equal(A.finishWelcome(st, 'loans').ok, true);
+  assert.equal(A.selectLoan(st, 'ac_juan').ok, true);
+  const b3 = screenOf(st);
+  assert.equal(b3.screen, 'B3');
+  assert.equal(b3.data.installmentSeq, 4);
+  assert.equal(b3.data.amountDue, 250000);
+  assert.equal(A.beginCheckout(st).ok, true);
+  const ahead = A.startCheckout(st, { method: 'Maya', outcome: 'pending' });
+  assert.equal(ahead.ok, true, JSON.stringify(ahead));
+  assert.equal(st.get().attempts[ahead.attemptId].accountId, 'ac_juan');
+  assert.equal(st.get().attempts[ahead.attemptId].amount, 250000);
+  // a payment being confirmed still shows as such on the card
+  assert.equal(A.showLoans(st).ok, true);
+  assert.equal(loansById(st).ac_juan.state, 'pending');
+});
+
+test('review R3: paid for this month needs a paid installment and the next one over 30 days out', () => {
+  const st = verifiedJuan();
+  assert.equal(A.finishWelcome(st, 'loans').ok, true);
+  const setDue = (arrangementId, seq, date) => st.set((d) => {
+    Object.values(d.installments).find((i) => i.arrangementId === arrangementId && i.seq === seq).dueDate = date;
+  });
+  // Sample Bank has 2 paid; its next (installment 3) due exactly 30 days after the demo date: due
+  setDue('ar_juan', 3, addDays(DEMO_TODAY, 30));
+  assert.equal(loansById(st).ac_juan.state, 'due');
+  assert.equal(loansById(st).ac_juan.canPay, true);
+  // 31 days after: paid for this month, still with its amount and date
+  setDue('ar_juan', 3, addDays(DEMO_TODAY, 31));
+  assert.deepEqual(loansById(st).ac_juan, { accountId: 'ac_juan', creditorName: 'Sample Bank (demo)', amountDue: 250000, dueDate: addDays(DEMO_TODAY, 31), paidCount: 2, count: 6, state: 'paid', canPay: false });
+  // nothing paid yet (Telco): due, however far out its first installment is
+  setDue('ar_juan_tc', 1, addDays(DEMO_TODAY, 90));
+  assert.equal(loansById(st).ac_juan_tc.state, 'due');
+  assert.equal(loansById(st).ac_juan_tc.canPay, true);
+  // under review wins over paid for this month
+  assert.equal(A.markDisputed(st, 'ac_juan', 'Borrower disputes the debt').ok, true);
+  assert.equal(loansById(st).ac_juan.state, 'review');
 });
