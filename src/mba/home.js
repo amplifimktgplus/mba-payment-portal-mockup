@@ -4,14 +4,16 @@
 //   2. Needs your attention: up to four items, each a count, a title, one line and one button;
 //      "All clear" when every count is zero;
 //   3. At a glance: collected this month, due this week, active plans, and the Full dashboard;
-//   4. "First time here?": the tour card. Its start button is wired in Task 9 (hidden until then);
-//      "Not now" hides the card until Reset demo.
+//   4. "First time here?": the tour card (Task 9, design §7.6): its button starts the one-minute
+//      tour (src/ui/tour.js); once the tour is taken it offers "Take the tour again"; "Not now"
+//      hides the card. Both are remembered in this browser until Reset demo.
 // Counts come from src/core/home.js. The lists the attention buttons open use the same definitions
 // and draw, from the helpers below, a removable chip naming the filter and the count of every row.
 // Styles: styles/v2-home.css.
 import { renderMbaLayout } from './layout.js';
-import { h, btn, icon, memo, formatPHP } from '../ui/kit.js';
+import { h, btn, icon, formatPHP } from '../ui/kit.js';
 import { TASKS_BY_ROLE, attentionItems, glance, greeting } from '../core/home.js';
+import { tourFlags, setTourFlag, startTour } from '../ui/tour.js';
 
 export function register(router, ctx) {
   router.on('/m/home', () => renderMbaLayout(ctx, renderHome(ctx), 'home'));
@@ -59,17 +61,21 @@ function renderGlance(state) {
     h('a', { href: '#/m/dashboard', class: 'btn btn-secondary home-glance-go', testid: 'home-full-dashboard' }, h('span', { class: 'btn-label' }, 'See full dashboard'), icon('chevronRight', { size: 18 })));
 }
 
-function renderTourCard(ctx, ui) {
-  if (ui.tourDismissed) return null;
+/** The tour card (design §7.2 item 4, §7.6): read from the browser's memory of the tour on every render. */
+function renderTourCard(ctx) {
+  const flags = tourFlags();
+  if (flags.dismissed) return null;
+  const again = flags.taken;
   return h('section', { class: 'home-tour', testid: 'home-tour-card', attrs: { 'aria-label': 'Tour' } },
-    h('p', { class: 'home-tour-text' }, h('strong', {}, 'First time here?'), ' Take a one-minute tour of the portal.'),
+    h('p', { class: 'home-tour-text' }, again
+      ? [h('strong', {}, 'Want a refresher?'), ' Take the tour again: it takes about a minute.']
+      : [h('strong', {}, 'First time here?'), ' Take a one-minute tour of the portal.']),
     h('div', { class: 'home-tour-actions' },
-      // Task 9 wires the tour; until then the start button opens nothing, so it stays hidden.
-      btn('Start the tour', { variant: 'secondary', testid: 'home-tour-start', attrs: { hidden: true } }),
+      btn(again ? 'Take the tour again' : 'Start the tour', { variant: 'secondary', icon: 'play', testid: 'home-tour-start', onClick: () => startTour(ctx) }),
       btn('Not now', {
         variant: 'ghost', testid: 'home-tour-dismiss',
         onClick: () => {
-          ui.tourDismissed = true;
+          setTourFlag('dismissed', true);
           ctx.rerender();
           // The button goes away with the card: keep keyboard focus on the page.
           requestAnimationFrame(() => document.querySelector('[data-testid="page-title"]')?.focus({ preventScroll: true }));
@@ -80,8 +86,6 @@ function renderTourCard(ctx, ui) {
 function renderHome(ctx) {
   const state = ctx.store.get();
   const role = state.role;
-  // Read on every render (not once per module), so Reset demo's clearMemo() brings the card back.
-  const ui = memo('home.ui', () => ({ tourDismissed: false }));
   const hero = h('section', { class: 'gr-panel home-hero', attrs: { 'aria-labelledby': 'home-title' } },
     h('div', { class: 'home-hello', testid: 'home-greeting' },
       h('h1', { class: 'home-title', id: 'home-title', testid: 'page-title', attrs: { tabindex: '-1' } }, `${greeting(ctx.clock.DEMO_NOW)}. What do you need to do?`),
@@ -90,7 +94,7 @@ function renderHome(ctx) {
   return h('div', { class: 'page page-home', testid: 'home' },
     hero,
     h('div', { class: 'home-row' }, renderAttention(attentionItems(state, role)), renderGlance(state)),
-    renderTourCard(ctx, ui));
+    renderTourCard(ctx));
 }
 
 // ------------------------------------------------------------------------------------------------

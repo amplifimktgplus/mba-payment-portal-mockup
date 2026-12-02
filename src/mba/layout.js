@@ -5,13 +5,15 @@
 // V2 Task 6: the short menu. Everyone gets Home, Borrowers, Payment plans, Payments, and More tools
 // (the other seven pages): it opens on click and is open while the page shown is one of its items;
 // closed, it shows the sum of its items' badges. The V1 dashboard (activeId 'dashboard', the Full
-// dashboard) lights up Home. Help (?) lists what each section does. Search also finds a person by
-// mobile number and marks people with several loans. Styles: styles/v2-menu.css.
+// dashboard) lights up Home. Help (?) lists what each section does, and (Task 9) takes the tour.
+// Search also finds a person by mobile number and marks people with several loans.
+// Styles: styles/v2-menu.css.
 
 import { h, btn, icon, memo, select, toast, modal, borrowerName } from '../ui/kit.js';
 import { ROLES, ROLE_LABELS } from '../core/permissions.js';
 import { fmtDateTime } from '../core/clock.js';
 import { normalizeMobile, personAccounts } from '../core/selectors.js';
+import { startTour } from '../ui/tour.js';
 
 /** The main menu (design §7.1): the four places everyone uses most. */
 export const MAIN_NAV = Object.freeze([
@@ -284,7 +286,11 @@ function renderHelp(ctx) {
   if (ui.helpOpen) {
     wrap.appendChild(h('div', { class: 'help-panel', id: 'help-menu', testid: 'help-menu', on: { click: (e) => e.stopPropagation() } },
       h('ul', { class: 'help-list' },
-        // Task 9 adds "Take the tour" (help-tour) here.
+        // V2 Task 9 (design §7.6): the one-minute tour; focus comes back to Help when it closes.
+        h('li', {}, h('button', {
+          type: 'button', class: 'help-item', testid: 'help-tour',
+          on: { click: () => { ui.helpOpen = false; ctx.rerender(); startTour(ctx, { returnFocus: 'help' }); } },
+        }, icon('play', { size: 18 }), h('span', {}, 'Take the tour'))),
         h('li', {}, h('button', {
           type: 'button', class: 'help-item', testid: 'help-sections',
           on: { click: () => { ui.helpOpen = false; ctx.rerender(); openSectionsModal(ctx); } },

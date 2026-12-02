@@ -5,7 +5,7 @@
 //   - each list-type item's button opens its list, filtered: the chip names the item and
 //     list-count (every matching row, not the page size) equals the item's count.
 //     #/m/task/... links are skipped here: Task 7 builds those routes.
-// Also: See full dashboard, the tour card (start hidden until Task 9; Not now hides it), removing a
+// Also: See full dashboard, the tour card (Task 9 wired its start button; Not now hides it), removing a
 // filter chip, and "All clear" when nothing needs the role.
 
 import { TASKS_BY_ROLE, attentionItems } from '../../src/core/home.js';
@@ -92,7 +92,7 @@ export default async function roleHomes(page, t) {
   await t.waitFor('kpi-collected-value');
   await t.goto('#/m/home');
   await t.waitFor('home-tour-card');
-  t.assert(await page.$eval('[data-testid="home-tour-start"]', (b) => b.offsetParent === null), 'tour start must stay hidden until Task 9');
+  t.assert(await page.$eval('[data-testid="home-tour-start"]', (b) => b.offsetParent !== null), 'the tour start button shows (Task 9 wired it)');
   await t.click('home-tour-dismiss');
   t.assert(!(await t.exists('home-tour-card')), 'Not now did not hide the tour card');
 

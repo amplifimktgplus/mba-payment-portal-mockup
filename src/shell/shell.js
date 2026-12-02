@@ -13,6 +13,7 @@ import { h, btn, icon, segmented, toast, confirmDialog, closeAllModals, clearMem
 import { installLayoutListeners, resetLayoutUi } from '../mba/layout.js';
 import { bui } from '../borrower/parts.js';
 import { playSplash } from '../ui/splash.js';
+import { startTour, stopTour, resetTourFlags } from '../ui/tour.js';
 
 export const LOGO_WHITE_URL = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(logoWhiteSvg)}`;
 
@@ -114,6 +115,11 @@ function renderDrawer(ctx) {
       h('h3', { class: 'drawer-label' }, 'Intro'),
       h('p', { class: 'drawer-help' }, 'The opening animation plays once per browser session. Replay it just before you present.'),
       btn('Replay intro', { variant: 'on-dark', testid: 'replay-intro', onClick: () => { close(); playSplash({ force: true }); } })),
+    // V2 Task 9 (design §10, C9): the MBA tour, on demand; focus comes back to Demo tools after it.
+    h('section', { class: 'drawer-sec' },
+      h('h3', { class: 'drawer-label' }, 'Tour'),
+      h('p', { class: 'drawer-help' }, 'A one-minute tour of the MBA view: Home, the menu, search and roles. It opens on Home.'),
+      btn('Start the MBA tour', { variant: 'on-dark', icon: 'play', testid: 'demo-start-tour', onClick: () => { close(); startTour(ctx, { returnFocus: 'demo-tools' }); } })),
     h('section', { class: 'drawer-sec' },
       h('h3', { class: 'drawer-label' }, 'Data'),
       h('p', { class: 'drawer-help', testid: 'storage-mode' }, ctx.store.persistent
@@ -133,12 +139,15 @@ function renderDrawer(ctx) {
   return h('div', { class: 'drawer-layer', on: { click: close } }, panel);
 }
 
-/** Restores the seed and returns to the current view's start screen. */
+/** Restores the seed and returns to the current view's start screen. V2 Task 9: the tour is
+ *  forgotten too, so Home's "First time here?" card comes back. */
 export function resetDemo(ctx) {
   shellUi.drawerOpen = false;
   closeAllModals();
   clearMemo();
   resetLayoutUi();
+  stopTour();
+  resetTourFlags();
   ctx.store.reset();
   const s = ctx.store.get();
   const view = ctx.router.current()?.view || s.view;

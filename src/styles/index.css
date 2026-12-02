@@ -29,3 +29,4 @@
 @import './v2-menu.css';        /* Task 6: short menu, More tools, Help, phone dock */
 @import './v2-tasks.css';       /* Task 7: guided tasks (#/m/task/<id>) */
 @import './v2-accounts.css';    /* Task 8: the borrower page: More actions, other loans */
+@import './v2-tour.css';        /* Task 9: the one-minute MBA tour */

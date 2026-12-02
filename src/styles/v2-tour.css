@@ -1,0 +1,36 @@
+/* v2-tour.css — the one-minute MBA tour (V2, design §7.6; plan Task 9; src/ui/tour.js): the
+   highlight around each stop's element and the card beside it.
+   Colours: the Graphite custom properties only (theme-graphite.css); no colour literals here. The
+   dimmed page is the graphite colour mixed with transparency (color-mix), not a new colour.
+   Motion: the highlight and the card glide in 200 ms; motion.css turns that off under reduced motion. */
+
+/* Over the menu drawer (860), its scrim (850) and the phone dock (840); under dialogs (900) and
+   toasts (950). The layer takes every click outside the card while the tour is open. */
+.tour-layer { position: fixed; inset: 0; z-index: 890; }
+.tour-layer.no-spot { background: color-mix(in srgb, var(--gr-graphite) 45%, transparent); }
+
+/* The highlight: a ring on the element, and the rest of the page dimmed around it. */
+.tour-spot {
+  position: fixed; border-radius: 14px; pointer-events: none;
+  box-shadow:
+    0 0 0 2px var(--gr-white),
+    0 0 0 5px var(--gr-accent),
+    0 0 0 100vmax color-mix(in srgb, var(--gr-graphite) 45%, transparent);
+  transition: top var(--dur) var(--ease), left var(--dur) var(--ease), width var(--dur) var(--ease), height var(--dur) var(--ease);
+}
+.tour-layer.no-spot .tour-spot { display: none; }
+.tour-layer.is-entering .tour-spot, .tour-layer.is-entering .tour { transition: none; } /* first placement: in place */
+
+/* The card: a light card (graphite stays on the header, primary buttons and one panel per screen). */
+.tour {
+  position: fixed; top: 0; left: 0; width: min(360px, calc(100vw - 32px)); padding: 18px 20px 16px;
+  background: var(--gr-card); border: 1px solid var(--gr-line); border-radius: var(--gr-radius-card);
+  box-shadow: var(--gr-shadow-pop);
+  transition: top var(--dur) var(--ease), left var(--dur) var(--ease);
+}
+.tour-words { display: flex; flex-direction: column; gap: 6px; }
+.tour-step { margin: 0; font-size: 13px; font-weight: 600; color: var(--gr-muted); }
+.tour-title { margin: 0; font-size: 19px; line-height: 1.25; letter-spacing: -0.015em; color: var(--gr-text); }
+.tour-text { margin: 0; font-size: 15px; line-height: 1.5; color: var(--gr-text); }
+.tour-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: 16px; }
+.tour-nav { display: flex; gap: 8px; margin-left: auto; }
