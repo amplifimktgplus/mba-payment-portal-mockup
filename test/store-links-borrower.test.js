@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { createSeedState, HEROES } from '../src/data/seed.js';
 import { createStore, safeLocalStorage, nowOf, STORAGE_KEY } from '../src/core/store.js';
 import { sendPaymentLink, revokeLink, expireRequestNow, cancelRequest, resolveToken } from '../src/core/actions/links.js';
-import { openByToken, openByRef, sendOtp, verifyOtp, exitBorrower, borrowerScreen, expireOtpNow } from '../src/core/actions/borrower.js';
+import { openByToken, openByRef, sendOtp, verifyOtp, exitBorrower, borrowerScreen, expireOtpNow, finishWelcome } from '../src/core/actions/borrower.js';
 import { currentArrangement, currentOpenRequest } from '../src/core/selectors.js';
 import { DEMO_NOW, addDays } from '../src/core/clock.js';
 
@@ -26,6 +26,7 @@ function verifyHero(store, key) {
   assert.equal(sent.ok, true, JSON.stringify(sent));
   const v = verifyOtp(store, sent.code);
   assert.equal(v.ok, true, JSON.stringify(v));
+  assert.equal(finishWelcome(store, 'continue').ok, true); // V2: Welcome comes first after the code
   return sent;
 }
 
@@ -237,6 +238,7 @@ test('test_otp_paths', () => {
   const second = sendOtp(st2);
   assert.equal(second.ok, true);
   assert.equal(verifyOtp(st2, second.code).ok, true);
+  finishWelcome(st2, 'continue'); // V2: Welcome comes first after the code
   assert.equal(borrowerScreen(st2.get()).screen, 'B3');
   assert.equal(st2.get().borrower.otp.code, null, 'codes are single-use');
   // verify with no code requested
@@ -265,6 +267,7 @@ test('test_enumeration', () => {
   const s2 = sendOtp(st);
   assert.match(s2.code, /^\d{6}$/);
   assert.equal(verifyOtp(st, s2.code).ok, true);
+  finishWelcome(st, 'continue'); // V2: Welcome comes first after the code
   assert.equal(borrowerScreen(st.get()).screen, 'B3');
 });
 
@@ -283,6 +286,7 @@ test('test_revoked_and_disputed', () => {
   const mc = sendOtp(st);
   assert.equal(mc.maskedMobile, '••••6604');
   verifyOtp(st, mc.code);
+  finishWelcome(st, 'continue'); // V2: Welcome comes first after the code
   assert.equal(borrowerScreen(st.get()).screen, 'B11');
   assert.equal(borrowerScreen(st.get()).data.reason, 'none');
   // Ben (defaulted) → B11

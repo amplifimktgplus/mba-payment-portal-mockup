@@ -70,6 +70,7 @@ export default async function polish(page, t) {
     const { store, ctx: { actions: A } } = window.__MBA__;
     A.openByToken(store, 'Ky8dNf3GqW6tZp2XbM7rLs');
     A.verifyOtp(store, A.sendOtp(store).code);
+    A.finishWelcome(store, 'continue'); // V2: Welcome comes first after the code
     A.beginCheckout(store);
     const r = A.startCheckout(store, { method: 'GCash', outcome: 'success' });
     A.deliverWebhook(store, r.attemptId, 'paid');

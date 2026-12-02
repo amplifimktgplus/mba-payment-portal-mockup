@@ -2,7 +2,7 @@
 // full page, into verify/shots/borrower-<screen>-<width>.png. At 375 it also fails on any
 // horizontal overflow. B5 is held on screen by stretching its 1.2 s provider timer for the shot.
 
-import { openHero, verifyFromB1, verifyFromB0Ref, screenSel } from './borrower-happyPath.mjs';
+import { openHero, verifyFromB1, verifyFromB0Ref, passWelcome, screenSel } from './borrower-happyPath.mjs';
 
 export default async function borrowerShots(page, t) {
   const shot = async (name) => {
@@ -43,6 +43,7 @@ export default async function borrowerShots(page, t) {
   await t.waitFor('otp-error');
   await shot('B2-error');
   await t.type('otp-0', code);
+  await passWelcome(page, t); // V2: Welcome comes first after the code
   await t.waitFor(screenSel('B3'));
   await page.evaluate(() => document.querySelectorAll('[data-testid="toast"] .toast-x, [data-testid="otp-toast"] .toast-x').forEach((b) => b.click()));
   await shot('B3');

@@ -14,8 +14,12 @@ export const STORAGE_KEY = 'mba-portal-v2:state';
 export const LEGACY_KEYS = Object.freeze([]);
 const SEQ_PREFIX = { req: 'MBA-REQ', txn: 'MBA-TXN' };
 
+/**
+ * A fresh borrower session. V2 (design §8.1): `welcomed` — Welcome was shown in this verified
+ * session; `loanId` — the person's loan the borrower picked (null: the link's own loan).
+ */
 export function initialBorrower() {
-  return { token: null, ref: null, verified: false, verifiedAt: null, otp: null, screenOverride: null, error: null, attemptId: null };
+  return { token: null, ref: null, verified: false, verifiedAt: null, otp: null, screenOverride: null, error: null, attemptId: null, welcomed: false, loanId: null };
 }
 
 /** window.localStorage if it can be read and written; otherwise null (private mode, file:// quirks, Node). */

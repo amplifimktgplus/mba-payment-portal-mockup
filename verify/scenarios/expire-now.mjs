@@ -7,6 +7,8 @@
 // MBA side: UI only. Borrower OTP: the same core actions Task 5's B1/B2 dispatch (that UI is
 // proved by borrowerHappyPath).
 
+import { passWelcome } from './borrower-happyPath.mjs';
+
 const JUAN_REF = 'MBA-REF-2026-004821';
 // Screenshots show the screen, not the confirmation toasts stacked over it.
 const clearToasts = (page) => page.evaluate(() => document.querySelectorAll('#toast-root .toast').forEach((n) => n.remove()));
@@ -106,6 +108,7 @@ export default async function expireNow(page, t) {
     return ctx.actions.verifyOtp(store, sent.code);
   });
   t.assert(v.ok, `verify ${JSON.stringify(v)}`);
+  await passWelcome(page, t); // V2: Welcome comes first after the code
   await t.waitFor('[data-screen="B3"]');
   const scr = await page.evaluate(() => {
     const r = window.__MBA__.ctx.actions.borrowerScreen(window.__MBA__.store.get());

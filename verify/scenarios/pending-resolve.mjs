@@ -7,6 +7,8 @@
 // MBA side: UI only. Borrower side: Task 5's UI when its controls are present (pay-now,
 // outcome-*), otherwise the same core actions that UI dispatches (logged as "core path").
 
+import { passWelcome } from './borrower-happyPath.mjs';
+
 const MARIA = 'ac_maria';
 const clearToasts = (page) => page.evaluate(() => document.querySelectorAll('#toast-root .toast').forEach((n) => n.remove()));
 
@@ -61,6 +63,7 @@ export default async function pendingResolve(page, t) {
   await t.click('hero-maria');
   await t.waitFor('[data-screen="B1"]');
   await verifyBorrower(page, t);
+  await passWelcome(page, t); // V2: Welcome comes first after the code
   await t.waitFor('[data-screen="B3"]');
 
   // 3. Pay with outcome Pending → B6 (B5 "Checking…" first; manual delay never auto-resolves).

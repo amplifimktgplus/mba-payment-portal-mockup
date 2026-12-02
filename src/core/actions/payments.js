@@ -6,7 +6,7 @@ import { formatPHP } from '../money.js';
 import { borrowerName } from '../format.js';
 import { currentArrangement, installmentsOf, OPEN_REQUEST } from '../selectors.js';
 import { stamp, appendAudit, pushNotification, nextSeqId } from '../store.js';
-import { borrowerScreen, borrowerAccount } from './borrower.js';
+import { borrowerScreen, borrowerAccounts, activeLoanAccount } from './borrower.js';
 import { ensureOpenRequest } from './links.js';
 import { ok, fail, guard, createRequest, nowOf } from './util.js';
 
@@ -46,10 +46,12 @@ export function cancelCheckout(store) {
 /**
  * Starts ONE checkout attempt for the current request (status 'pending' until the webhook).
  * A second call while one is pending returns 'pending_exists' (double-click safe).
+ * V2: it charges the loan on screen (activeLoanAccount), one loan per payment (design C4), and
+ * only a payment pending on that same loan blocks it (V3 §10.1).
  */
 export function startCheckout(store, { method, outcome = 'success' } = {}) {
   const s = store.get();
-  const acc = borrowerAccount(s);
+  const acc = activeLoanAccount(s);
   if (acc && pendingFor(s, acc.id)) return fail('pending_exists', "We're still confirming your last payment. Please don't pay again.");
   if (!POLICIES.methods.includes(method)) return fail('bad_method', 'Choose a payment method.');
   if (!OUTCOMES.includes(outcome)) return fail('bad_outcome', 'Choose a demo outcome.');
@@ -100,14 +102,16 @@ export function deliverWebhook(store, attemptId, kind) {
     const names = ['received', 'signature_valid', 'not_duplicate', 'verified_api', kind === 'paid' ? 'posted' : 'failed_recorded'];
     const steps = names.map((name, i) => ({ name, ok: true, at: i === 0 ? at : stamp(d) }));
     d.webhookEvents[evId] = { id: evId, attemptId, kind, receivedAt: at, steps };
-    const onThisBorrower = borrowerAccount(d)?.id === acc.id;
+    // V2 (design §8.3): the attempt is this borrower's when it is on any loan of the verified person.
+    // The result screen then shows that loan (loanId), so its plan and its receipt always match.
+    const onThisBorrower = borrowerAccounts(d).some((a) => a.id === acc.id);
     const name = borrowerName(acc);
 
     if (kind === 'failed') {
       att.status = 'failed';
       att.failureReason = att.outcome === 'failed' || !att.outcome ? DEFAULT_FAIL : 'Payment not completed (simulated)';
       att.history.push({ status: 'failed', at });
-      if (onThisBorrower) { d.borrower.screenOverride = 'B7'; d.borrower.attemptId = attemptId; }
+      if (onThisBorrower) { d.borrower.loanId = acc.id; d.borrower.screenOverride = 'B7'; d.borrower.attemptId = attemptId; }
       appendAudit(d, { role: 'system', action: 'webhook.failed', target: attemptId, accountId: acc.id, detail: att.failureReason, before: 'pending', after: 'failed' });
       return ok({ eventId: evId });
     }
@@ -161,7 +165,7 @@ export function deliverWebhook(store, attemptId, kind) {
     appendAudit(d, { role: 'system', action: 'webhook.paid', target: attemptId, accountId: acc.id, detail: `Verified and posted once · ${formatPHP(pay.gross)} · ${pay.method}`, before: 'pending', after: 'paid' });
     pushNotification(d, `Payment verified: ${name} ${formatPHP(pay.gross)}`, `#/m/transactions/${attemptId}`, at);
     if (completed) pushNotification(d, `Arrangement completed: ${name} — account settled`, `#/m/accounts/${acc.id}`, at);
-    if (onThisBorrower) { d.borrower.screenOverride = completed ? 'B9' : 'B8'; d.borrower.attemptId = attemptId; }
+    if (onThisBorrower) { d.borrower.loanId = acc.id; d.borrower.screenOverride = completed ? 'B9' : 'B8'; d.borrower.attemptId = attemptId; }
     return ok({ eventId: evId, paymentId: pay.id, completed });
   });
 }

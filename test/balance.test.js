@@ -16,6 +16,7 @@ const vals = (m) => Object.values(m);
 function payNext(st, key) {
   assert.equal(A.openByToken(st, hero(key).token).ok, true);
   assert.equal(A.verifyOtp(st, A.sendOtp(st).code).ok, true);
+  assert.equal(A.finishWelcome(st, 'continue').ok, true); // V2: Welcome comes first after the code
   const b3 = A.borrowerScreen(st.get());
   assert.equal(b3.screen, 'B3');
   assert.equal(A.beginCheckout(st).ok, true);

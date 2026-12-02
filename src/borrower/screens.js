@@ -15,6 +15,8 @@ import { bui, bcard, bhead, bmark, openSupport, receiptHtml } from './parts.js';
 import { METHOD_MARKS, METHOD_ICONS } from './payLogos.js';
 // Midnight look (2026-11-26): extra parts built only when isMidnight() is true; Classic DOM is unchanged.
 import { entering, moving, moneyParts, bigMoney, keypad, okMark, dueStack, glide, printer } from './midnight.js';
+// V2 (plan Task 3): WELCOME and LOANS, after the code.
+import { V2_SCREENS } from './v2screens.js';
 
 const EMPTY_DIGITS = () => ['', '', '', '', '', ''];
 const OTP_MS = POLICIES.otpExpiryMin * 60000;
@@ -795,4 +797,4 @@ function B12(ctx, d) {
   });
 }
 
-export const SCREENS = Object.freeze({ B0, B1, B2, B3, B4, B5, B6, B7, B8, B9, B10, B11, B12 });
+export const SCREENS = Object.freeze({ B0, B1, B2, B3, B4, B5, B6, B7, B8, B9, B10, B11, B12, ...V2_SCREENS });

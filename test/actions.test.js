@@ -22,6 +22,7 @@ function verify(st, key) {
   assert.equal(A.openByToken(st, hero(key).token).ok, true);
   const s = A.sendOtp(st);
   assert.equal(A.verifyOtp(st, s.code).ok, true);
+  assert.equal(A.finishWelcome(st, 'continue').ok, true); // V2: Welcome comes first after the code
 }
 function pay(st, key, outcome = 'success', method = 'GCash') {
   verify(st, key);
@@ -436,6 +437,7 @@ test('test_arrangement_lifecycle', () => {
   A.openByToken(st, tok.token);
   const code = A.sendOtp(st).code;
   A.verifyOtp(st, code);
+  A.finishWelcome(st, 'continue'); // V2: Welcome comes first after the code
   assert.equal(A.borrowerScreen(st.get()).screen, 'B3');
   // attachments keep versions
   const a1 = A.addAttachment(st, arr.id, { filename: 'Signed agreement.pdf', size: 120000 });

@@ -7,7 +7,7 @@
 //  - page text never contains "Official Receipt"; the only <img> is MBA's own logo; no element is
 //    labelled as a PayMongo / GCash / Maya logo.
 
-import { openHero, verifyFromB1, screenSel, waitForDownload } from './borrower-happyPath.mjs';
+import { openHero, verifyFromB1, passWelcome, screenSel, waitForDownload } from './borrower-happyPath.mjs';
 
 const NAV = ['dashboard', 'creditors', 'portfolios', 'accounts', 'arrangements', 'requests', 'transactions', 'reconciliation', 'reports', 'remittances', 'settings'];
 const BANNER = 'DEMO — no real payments · simulated PayMongo test mode';
@@ -136,6 +136,7 @@ export default async function dodChecks(page, t) {
   await t.click('b1-continue');
   await screen('B2');
   await t.type('otp-0', await page.evaluate(() => window.__MBA__.store.get().borrower.otp.code));
+  await passWelcome(page, t); // V2: Welcome comes first after the code
   await screen('B3');
   await t.click('pay-now');
   await screen('B4');

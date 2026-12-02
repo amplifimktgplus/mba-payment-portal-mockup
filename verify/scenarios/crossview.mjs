@@ -10,6 +10,8 @@
 // The borrower leg uses the plan's testids first (pay-now, outcome-success, otp-toast) and falls
 // back to visible button text, so a renamed testid can't silently break the demo proof.
 
+import { passWelcome } from './borrower-happyPath.mjs';
+
 const JUAN = { id: 'ac_juan', token: 'hT7qPz2KmW9vXc4RbN8sLd', request: 'MBA-REQ-000655' };
 
 /** Clicks the first visible match among testids, else a button inside `scope` whose text matches re. */
@@ -135,8 +137,10 @@ export default async function crossView(page, t) {
     await boxes[0].type(code);
   }
   await t.settle();
-  const autoAdvanced = await page.waitForSelector('[data-screen="B3"]', { timeout: 1500 }).then(() => true).catch(() => false);
+  // V2: after the code comes Welcome (once per verified session), passed through its main button.
+  const autoAdvanced = await page.waitForSelector('[data-screen="WELCOME"]', { timeout: 1500 }).then(() => true).catch(() => false);
   if (!autoAdvanced) await clickAny(page, t, { testids: ['otp-verify', 'verify', 'otp-submit'], scope: '[data-screen="B2"]', text: /^(verify|continue|confirm)/, what: 'B2 Verify' });
+  await passWelcome(page, t);
   await screenIs(t, 'B3');
   const b3 = await t.text('[data-screen="B3"]');
   t.assert(b3.includes('₱2,500.00'), 'B3 should show ₱2,500.00 due');

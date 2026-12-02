@@ -25,7 +25,23 @@ export async function latestCode(page) {
   });
 }
 
-/** From B1: send the code, read it from the toast, type it into the six boxes. */
+/**
+ * V2 (plan Task 3): after the code, Welcome shows once per verified session. Clicks its main button;
+ * when that opens checkout (Settle payment → B4), goes back to the plan with B4's own back button,
+ * so the borrower is on the screen V1 showed right after the code (B3, or B6 / B9 / B11).
+ */
+export async function passWelcome(page, t) {
+  await t.waitFor(screenSel('WELCOME'));
+  const settle = (await page.$eval('[data-testid="welcome"]', (el) => el.dataset.primary)) === 'settle';
+  await t.click('welcome-primary');
+  if (settle) {
+    await t.waitFor(screenSel('B4'));
+    await t.click('checkout-cancel');
+    await t.waitFor(screenSel('B3'));
+  }
+}
+
+/** From B1: send the code, read it from the toast, type it into the six boxes, pass Welcome (V2). */
 export async function verifyFromB1(page, t) {
   await t.waitFor(screenSel('B1'));
   await t.click('b1-continue');
@@ -35,6 +51,7 @@ export async function verifyFromB1(page, t) {
   t.assert(/^\d{6}$/.test(code || ''), `no 6-digit code in the SMS toast: ${code}`);
   await t.type('otp-0', code);
   await t.settle();
+  await passWelcome(page, t);
   return code;
 }
 
@@ -53,6 +70,7 @@ export async function verifyFromB0Ref(page, t, ref = 'MBA-REF-2026-003390') {
   t.assert(/^\d{6}$/.test(code || ''), `no 6-digit code in the SMS toast: ${code}`);
   await t.type('otp-0', code);
   await t.settle();
+  await passWelcome(page, t);
   return code;
 }
 

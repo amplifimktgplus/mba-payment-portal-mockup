@@ -1,17 +1,27 @@
 // Borrower session (V3 §9, D§6): link/QR or reference → masked pre-verification → OTP →
 // the arrangement's current state. Nothing that reveals a debt is returned before OTP.
+// V2 (design §8): after the code the session covers every loan of the person (WELCOME, LOANS).
 import { POLICIES, payeeLine } from '../config.js';
 import { addMinutes, msBetween } from '../clock.js';
 import { maskMobile, maskTail } from '../format.js';
 import { mulberry32, hashStr } from '../rng.js';
-import { currentArrangement, currentOpenRequest, arrangementProgress, installmentsOf } from '../selectors.js';
+import { currentArrangement, currentOpenRequest, arrangementProgress, installmentsOf, personAccounts } from '../selectors.js';
 import { stamp, appendAudit, initialBorrower } from '../store.js';
 import { resolveToken } from './links.js';
+// payments.js imports this module too; the cycle is safe because both only call each other's
+// function declarations at run time, never while the modules load.
+import { beginCheckout } from './payments.js';
 import { ok, fail, nowOf } from './util.js';
 
 const MASK = '••••';
 const normRef = (ref) => String(ref ?? '').trim().toUpperCase();
 const minutes = (n) => n * 60000;
+
+/** Verified, and within the idle limit (V1's 15-minute rule, POLICIES.sessionIdleMin). */
+function sessionFresh(state) {
+  const b = state.borrower;
+  return !!b.verified && (!b.verifiedAt || msBetween(b.verifiedAt, nowOf(state)) <= minutes(POLICIES.sessionIdleMin));
+}
 
 /** The account behind the borrower session (token first, then reference), or null. */
 export function borrowerAccount(state) {
@@ -22,6 +32,23 @@ export function borrowerAccount(state) {
   }
   if (b.ref) return Object.values(state.accounts).find((a) => a.ref === b.ref) ?? null;
   return null;
+}
+
+/**
+ * V2 (design §8.3, C5): every account of the person behind the session (personAccounts of the
+ * link's account) while the session is verified and fresh; otherwise [] (nothing before the code).
+ */
+export function borrowerAccounts(state) {
+  if (!sessionFresh(state)) return [];
+  const acc = borrowerAccount(state);
+  return acc ? personAccounts(state, acc.id) : [];
+}
+
+/** The loan on screen: the one the borrower picked when it is theirs, otherwise the link's own. */
+export function activeLoanAccount(state) {
+  const id = state.borrower.loanId;
+  if (id && borrowerAccounts(state).some((a) => a.id === id)) return state.accounts[id];
+  return borrowerAccount(state);
 }
 
 /** Opens a link (#/b/t/<token>). Re-opening the same link keeps the verified session (reload). */
@@ -128,6 +155,8 @@ export function verifyOtp(store, code) {
     b.verifiedAt = at;
     b.error = null;
     b.screenOverride = null;
+    b.welcomed = false; // V2: each verified session starts with Welcome, on the link's own loan
+    b.loanId = null;
     b.otp.code = null; // single-use
     b.otp.usedAt = at;
     if (acc) appendAudit(d, { role: 'borrower', action: 'borrower.verified', target: acc.id, accountId: acc.id, detail: 'Identity verified by SMS code' }, at);
@@ -157,6 +186,41 @@ export function exitBorrower(store) {
 /** Back to the arrangement screen (B3) from checkout / result screens. */
 export function clearScreenOverride(store) {
   store.set((d) => { d.borrower.screenOverride = null; d.borrower.error = null; });
+  return ok();
+}
+
+/** V2: opens one of the person's loans (its B3). Refused for any account that is not theirs. */
+export function selectLoan(store, accountId) {
+  if (!borrowerAccounts(store.get()).some((a) => a.id === accountId)) return fail('not_yours', 'This loan is not linked to you.');
+  store.set((d) => {
+    d.borrower.loanId = accountId;
+    d.borrower.screenOverride = null;
+    d.borrower.error = null;
+  });
+  return ok();
+}
+
+/** V2: the loans dashboard (LOANS), for a person with two or more loans with MBA. */
+export function showLoans(store) {
+  if (borrowerAccounts(store.get()).length < 2) return fail('single_loan', 'You have one loan with MBA, shown on your plan.');
+  store.set((d) => { d.borrower.screenOverride = 'LOANS'; });
+  return ok();
+}
+
+/**
+ * V2 (design §8.1, C3): leaves Welcome, which shows once per verified session, back on the link's
+ * own loan. 'settle' opens checkout for that loan (B4), 'loans' the loans dashboard, 'continue'
+ * the loan's own screen (B3 / B6 / B9 / B11, as V1 shows it after the code).
+ */
+export function finishWelcome(store, next) {
+  if (!['settle', 'loans', 'continue'].includes(next)) return fail('bad_next', 'Unknown next step.');
+  if (!sessionFresh(store.get())) return fail('not_verified', 'Please enter the code we sent you first.');
+  store.set((d) => {
+    d.borrower.welcomed = true;
+    d.borrower.loanId = null;
+  });
+  if (next === 'settle') return beginCheckout(store);
+  if (next === 'loans') return showLoans(store);
   return ok();
 }
 
@@ -218,10 +282,60 @@ function attemptView(state, attemptId) {
 }
 
 /**
+ * One loan's state, by the rule V1 uses to choose its screen: disputed → 'review' (B11),
+ * no plan in force → 'none' (B11), a payment being confirmed → 'pending' (B6),
+ * completed → 'completed' (B9), otherwise 'due' (B3).
+ */
+function loanState(state, acc) {
+  const arr = currentArrangement(state, acc.id);
+  const pending = Object.values(state.attempts).find((a) => a.accountId === acc.id && a.status === 'pending') || null;
+  const view = arr && ['active', 'partially_paid', 'completed'].includes(arr.status) ? arrangementView(state, acc, arr) : null;
+  const st = acc.status === 'disputed' ? 'review' : !view ? 'none' : pending ? 'pending' : arr.status === 'completed' ? 'completed' : 'due';
+  return { state: st, arr, pending, view };
+}
+
+const WELCOME_PRIMARY = Object.freeze({ due: 'settle', pending: 'pending', review: 'nothing', none: 'nothing', completed: 'completed' });
+
+/** WELCOME data, for the link's own loan (design §8.1). */
+function welcomeView(state, acc, loanCount) {
+  const { state: st, view } = loanState(state, acc);
+  return {
+    firstName: acc.borrower.first,
+    loanCount,
+    primary: WELCOME_PRIMARY[st],
+    amountDue: view ? view.amountDue : 0,
+    creditorName: state.creditors[acc.creditorId]?.name ?? '',
+  };
+}
+
+/** LOANS data: one row per loan, nearest due date first (no date last), then by account id. */
+function loansView(state, acc, accounts) {
+  let totalRemaining = 0;
+  const loans = accounts.map((a) => {
+    const { state: st, view } = loanState(state, a);
+    if (view) totalRemaining += view.remaining;
+    return {
+      accountId: a.id,
+      creditorName: state.creditors[a.creditorId]?.name ?? '',
+      amountDue: view ? view.amountDue : 0,
+      dueDate: view ? view.dueDate : null,
+      paidCount: view ? view.progress.paidCount : 0,
+      count: view ? view.progress.count : 0,
+      state: st,
+      canPay: st === 'due',
+    };
+  });
+  const byDue = (x, y) => (x.dueDate === y.dueDate ? 0 : x.dueDate === null ? 1 : y.dueDate === null ? -1 : x.dueDate < y.dueDate ? -1 : 1);
+  loans.sort((x, y) => byDue(x, y) || (x.accountId < y.accountId ? -1 : x.accountId > y.accountId ? 1 : 0));
+  return { firstName: acc.borrower.first, totalRemaining, loans };
+}
+
+/**
  * Which borrower screen to show, and the data it may use (D§6, D§5.3):
  * B0 no context · B10 link not valid · B12 locked · B1/B2 not verified (masked mobile only)
- * · B4/B5/B7/B8/B9 set by checkout actions · B11 disputed or nothing active · B6 pending
- * · B9 completed · B3 otherwise.
+ * · V2: WELCOME once per verified session · V2: LOANS when asked for and the person has 2+ loans
+ * · then, for the loan on screen (activeLoanAccount): B4/B5/B7/B8/B9 set by checkout actions
+ * · B11 disputed or nothing active · B6 pending · B9 completed · B3 otherwise.
  */
 export function borrowerScreen(state) {
   const b = state.borrower;
@@ -236,25 +350,29 @@ export function borrowerScreen(state) {
   if (otp?.lockedUntil && otp.lockedUntil > now) {
     return { screen: 'B12', data: { lockedUntil: otp.lockedUntil, lockoutMin: POLICIES.lockoutMin } };
   }
-  const fresh = b.verified && (!b.verifiedAt || msBetween(b.verifiedAt, now) <= minutes(POLICIES.sessionIdleMin));
-  if (!fresh) {
+  if (!sessionFresh(state)) {
     return { screen: otp ? 'B2' : 'B1', data: { maskedMobile: acc ? maskMobile(acc.borrower.mobile) : MASK, otp: otpView(otp, now), error: b.error ?? null } };
   }
   if (!acc) return { screen: 'B11', data: { reason: 'none', firstName: null } };
-  const arr = currentArrangement(state, acc.id);
-  const pending = Object.values(state.attempts).find((a) => a.accountId === acc.id && a.status === 'pending');
-  const view = arr && ['active', 'partially_paid', 'completed'].includes(arr.status) ? arrangementView(state, acc, arr) : null;
+  const accounts = borrowerAccounts(state);
+  const loanCount = accounts.length;
+  if (!b.welcomed) return { screen: 'WELCOME', data: welcomeView(state, acc, loanCount) };
+  if (b.screenOverride === 'LOANS' && loanCount >= 2) return { screen: 'LOANS', data: loansView(state, acc, accounts) };
+  const loan = activeLoanAccount(state) ?? acc;
+  const { arr, pending, view } = loanState(state, loan);
   const ov = b.screenOverride;
   if (view && ov === 'B4' && !pending) return { screen: 'B4', data: view };
   if (view && ['B5', 'B7', 'B8', 'B9'].includes(ov) && b.attemptId) {
-    return { screen: ov, data: { ...view, attempt: attemptView(state, b.attemptId) } };
+    const data = { ...view, attempt: attemptView(state, b.attemptId) };
+    if (ov === 'B8') data.loanCount = loanCount;
+    return { screen: ov, data };
   }
-  if (acc.status === 'disputed') return { screen: 'B11', data: { reason: 'disputed', firstName: acc.borrower.first } };
-  if (!view) return { screen: 'B11', data: { reason: 'none', firstName: acc.borrower.first } };
+  if (loan.status === 'disputed') return { screen: 'B11', data: { reason: 'disputed', firstName: loan.borrower.first } };
+  if (!view) return { screen: 'B11', data: { reason: 'none', firstName: loan.borrower.first } };
   if (pending) return { screen: 'B6', data: { ...view, attemptId: pending.id, attempt: attemptView(state, pending.id) } };
   if (arr.status === 'completed') {
-    const lastPay = Object.values(state.payments).filter((p) => p.accountId === acc.id && !p.refunded).sort((x, y) => (x.paidAt < y.paidAt ? 1 : -1))[0];
+    const lastPay = Object.values(state.payments).filter((p) => p.accountId === loan.id && !p.refunded).sort((x, y) => (x.paidAt < y.paidAt ? 1 : -1))[0];
     return { screen: 'B9', data: { ...view, attempt: lastPay ? attemptView(state, lastPay.attemptId) : null } };
   }
-  return { screen: 'B3', data: view };
+  return { screen: 'B3', data: { ...view, loanCount } };
 }

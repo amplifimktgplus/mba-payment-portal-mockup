@@ -17,6 +17,7 @@ function toCheckout(st, key) {
   assert.equal(A.openByToken(st, hero(key).token).ok, true);
   const s = A.sendOtp(st);
   assert.equal(A.verifyOtp(st, s.code).ok, true);
+  assert.equal(A.finishWelcome(st, 'continue').ok, true); // V2: Welcome comes first after the code
   assert.equal(A.beginCheckout(st).ok, true);
 }
 
