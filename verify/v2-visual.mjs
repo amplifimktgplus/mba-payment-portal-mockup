@@ -161,7 +161,59 @@ const BORROWER = [
 /** Task 5: Home by role (design §7.2), one target per role (--only home keeps all four). */
 const HOME = ['agent', 'supervisor', 'finance', 'admin'].map((role) => ({ id: `home-${role}`, hash: '#/m/home', role }));
 
-const TARGETS = [...MBA, ...BORROWER, ...HOME];
+/**
+ * Task 7: every step of the five guided tasks (design §7.3), reached by typing and clicking as a
+ * person would (--only task keeps them all), plus a choice that is off (its reason shows), and a
+ * role the task is not open to (V1's reason).
+ */
+const TASKS = [
+  { id: 'task-send-qr-1', hash: '#/m/task/send-qr', setup: () => window.__V2V__.type('task-search', 'juan') },
+  { id: 'task-send-qr-2', hash: '#/m/task/send-qr', setup: async () => { await window.__V2V__.type('task-search', 'juan'); await window.__V2V__.click('[data-testid^="task-person-"]'); } },
+  { id: 'task-send-qr-2-paused', hash: '#/m/task/send-qr?account=ac_rosa' },
+  { id: 'task-send-qr-3', hash: '#/m/task/send-qr?account=ac_juan' },
+  { id: 'task-send-qr-4', hash: '#/m/task/send-qr?account=ac_juan', setup: () => window.__V2V__.click('[data-testid="task-next"]') },
+  {
+    id: 'task-send-qr-5',
+    hash: '#/m/task/send-qr?account=ac_juan',
+    setup: async () => { await window.__V2V__.click('[data-testid="task-next"]'); await window.__V2V__.click('[data-testid="task-send"]'); },
+  },
+  { id: 'task-setup-plan-1', hash: '#/m/task/setup-plan', setup: () => window.__V2V__.type('task-search', 'ma') },
+  { id: 'task-setup-plan-1-loans', hash: '#/m/task/setup-plan?account=ac_juan' }, // none of Juan's loans can take a new plan: each says why
+  { id: 'task-setup-plan-2', hash: '#/m/task/setup-plan?account=ac_mark' },
+  { id: 'task-setup-plan-3', hash: '#/m/task/setup-plan?account=ac_mark', setup: () => window.__V2V__.click('[data-testid="task-next"]') },
+  {
+    id: 'task-setup-plan-4',
+    hash: '#/m/task/setup-plan?account=ac_mark',
+    setup: async () => { await window.__V2V__.click('[data-testid="task-next"]'); await window.__V2V__.click('[data-testid="task-next"]'); },
+  },
+  {
+    id: 'task-setup-plan-5',
+    hash: '#/m/task/setup-plan?account=ac_mark',
+    setup: async () => {
+      await window.__V2V__.click('[data-testid="task-next"]');
+      await window.__V2V__.click('[data-testid="task-next"]');
+      await window.__V2V__.click('[data-testid="plan-submit"]');
+    },
+  },
+  { id: 'task-check-payment-1', hash: '#/m/task/check-payment', setup: () => window.__V2V__.type('task-search', 'juan') },
+  {
+    id: 'task-check-payment-2',
+    hash: '#/m/task/check-payment',
+    setup: async () => { await window.__V2V__.type('task-search', 'MBA-TXN-003933'); await window.__V2V__.click('[data-testid="check-result-MBA-TXN-003933"]'); },
+  },
+  { id: 'task-find-borrower-1', hash: '#/m/task/find-borrower', setup: () => window.__V2V__.type('task-search', 'juan') },
+  { id: 'task-find-borrower-2', hash: '#/m/task/find-borrower?account=ac_juan' },
+  { id: 'task-approve-1', hash: '#/m/task/approve', role: 'supervisor' },
+  {
+    id: 'task-approve-2',
+    hash: '#/m/task/approve',
+    role: 'supervisor',
+    setup: ({ store, ctx }) => { for (const a of Object.values(store.get().arrangements)) if (a.status === 'pending_approval') ctx.actions.approveArrangement(store, a.id); },
+  },
+  { id: 'task-denied', hash: '#/m/task/approve' }, // as Agent: "Requires Supervisor"
+];
+
+const TARGETS = [...MBA, ...BORROWER, ...HOME, ...TASKS];
 
 // ------------------------------------------------------------------------------------------------
 // In-page helpers (installed before each setup)
@@ -178,6 +230,21 @@ function installHelpers() {
         if (Date.now() > end) throw new Error(`v2-visual: timed out waiting for ${fn}`);
         await frame();
       }
+    },
+    /** Types into [data-testid=testid] as a person would (an input event), then waits a frame. */
+    async type(testid, value) {
+      const el = document.querySelector(`[data-testid="${testid}"]`);
+      if (!el) throw new Error(`v2-visual: no ${testid} to type into`);
+      el.value = value;
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      await frame();
+    },
+    /** Clicks the first match of a CSS selector once it is there, then lets the app re-render. */
+    async click(selector) {
+      await window.__V2V__.until(() => document.querySelector(selector));
+      document.querySelector(selector).click();
+      await frame();
+      await frame();
     },
     /** Sends and enters the code for the open link: the borrower is verified (Welcome). */
     async verify() {

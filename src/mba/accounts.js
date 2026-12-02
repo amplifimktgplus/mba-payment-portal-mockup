@@ -654,8 +654,11 @@ function openOffline(ctx, acc) {
 // Send payment link (D§7.4): channel → preview (C11: no creditor, no amount; real QR, C14) →
 // send → confirmation with "Open as borrower".
 
-/** What the borrower will receive. Pure content; no creditor name and no amount (C11, V3 §17). */
-function messagePreview(ctx, acc, channel, url) {
+/**
+ * What the borrower will receive. Pure content; no creditor name and no amount (C11, V3 §17).
+ * Exported for V2's guided "Send a payment QR" (src/mba/tasks/sendQr.js, plan Task 7).
+ */
+export function messagePreview(ctx, acc, channel, url) {
   const { SUPPORT, BRAND } = ctx.config;
   if (channel === 'sms') {
     return h('div', { class: 'lp lp-sms', testid: 'link-preview' },

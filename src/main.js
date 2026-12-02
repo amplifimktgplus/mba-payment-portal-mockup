@@ -30,13 +30,15 @@ import * as reconciliation from './mba/reconciliation.js';
 import * as reports from './mba/reports.js';
 import * as remittances from './mba/remittances.js';
 import * as settings from './mba/settings.js';
+import * as tasks from './mba/tasks/index.js';
 import { renderBorrower } from './borrower/borrower.js';
 import { playSplash } from './ui/splash.js';
 import { getLook, applyLook } from './ui/look.js';
 
 // V2 Task 5 (design §7.1): Home (#/m/home) is the MBA view's start page; the V1 dashboard stays at
 // #/m/dashboard as the Full dashboard.
-const MBA_MODULES = [home, dashboard, creditors, portfolios, accounts, arrangements, requests, transactions, reconciliation, reports, remittances, settings];
+// V2 Task 7 (design §7.3): the guided tasks at #/m/task/<id>.
+const MBA_MODULES = [home, dashboard, creditors, portfolios, accounts, arrangements, requests, transactions, reconciliation, reports, remittances, settings, tasks];
 
 function boot() {
   const root = document.getElementById('app');

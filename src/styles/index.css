@@ -27,3 +27,4 @@
 /* V2 screens (plan Tasks 5–10): Graphite custom properties only, after the theme. */
 @import './v2-home.css';        /* Task 5: Home by role; the filter chip and count on lists */
 @import './v2-menu.css';        /* Task 6: short menu, More tools, Help, phone dock */
+@import './v2-tasks.css';       /* Task 7: guided tasks (#/m/task/<id>) */
