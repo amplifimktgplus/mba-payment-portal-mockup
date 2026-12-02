@@ -24,3 +24,5 @@
 @import './integration.css';
 @import './fx.css';            /* shared motion classes (src/ui/fx.js) */
 @import './theme-graphite.css'; /* V2: the Graphite look, last */
+/* V2 screens (plan Tasks 5–10): Graphite custom properties only, after the theme. */
+@import './v2-home.css';        /* Task 5: Home by role; the filter chip and count on lists */

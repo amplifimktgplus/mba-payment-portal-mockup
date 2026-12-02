@@ -142,7 +142,7 @@ export function resetDemo(ctx) {
   ctx.store.reset();
   const s = ctx.store.get();
   const view = ctx.router.current()?.view || s.view;
-  ctx.router.go(s.lastRoute[view] || '#/m/dashboard');
+  ctx.router.go(s.lastRoute[view] || '#/m/home');
   toast('Demo reset to the starting data.', { kind: 'ok', testid: 'reset-toast' });
 }
 
@@ -185,7 +185,7 @@ function renderHeader(ctx, view) {
 export function switchView(ctx, view) {
   const s = ctx.store.get();
   closeAllModals();
-  ctx.router.go(s.lastRoute[view] || (view === 'mba' ? '#/m/dashboard' : '#/b'));
+  ctx.router.go(s.lastRoute[view] || (view === 'mba' ? '#/m/home' : '#/b'));
 }
 
 /** Navy brand backdrop + centred ~520px column for borrower screens. */

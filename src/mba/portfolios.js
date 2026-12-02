@@ -3,6 +3,8 @@
 //   1. download the template (TEMPLATE_HEADERS)  2. choose a sample file (clean / with errors)
 //   3. result (Accepted / Partially accepted / Rejected) + error rows CSV.
 import { renderMbaLayout } from './layout.js';
+import { homeFilter, filterChip, listCount, listFilterRow } from './home.js';
+import { ATTENTION } from '../core/home.js';
 
 const REQUIRED = new Set(['creditor_account_no', 'full_name', 'mobile', 'placed_balance', 'currency', 'chargeoff_date']);
 const HEADER_NOTES = {
@@ -20,7 +22,7 @@ const BATCH_LABEL = { accepted: 'Accepted', partial: 'Partially accepted', rejec
 export function register(router, ctx) {
   router.on('/m/portfolios', () => renderMbaLayout(ctx, listPage(ctx), 'portfolios'));
   router.on('/m/portfolios/:id', (params) => renderMbaLayout(ctx, detailPage(ctx, params.id), 'portfolios'));
-  router.on('/m/portfolios/:id/import', (params) => renderMbaLayout(ctx, importPage(ctx, params.id), 'portfolios'));
+  router.on('/m/portfolios/:id/import', (params, query) => renderMbaLayout(ctx, importPage(ctx, params.id, query || {}), 'portfolios'));
 }
 
 const pctText = (p) => `${p.toFixed(1)}%`;
@@ -256,13 +258,20 @@ function detailPage(ctx, id) {
 // ------------------------------------------------------------------------------------------
 // Import wizard
 
-function importPage(ctx, id) {
+function importPage(ctx, id, query = {}) {
   const k = ctx.kit;
   const { h } = k;
   const s = ctx.store.get();
   const pf = s.portfolios[id];
   if (!pf) return notFound(ctx, id);
   const w = k.memo(`pf.import.${id}`, () => ({ step: 1, kind: 'clean', batchId: null }));
+  // V2 Task 5 (design §7.2): Home's "Import rows with errors" opens ?batch=<id> (the latest batch):
+  // step 3 with that batch's result and its error rows, named in a removable chip with their count.
+  const hb = homeFilter(ctx, query, {
+    key: 'batch',
+    allowed: Object.values(s.importBatches).filter((b) => b.portfolioId === id).map((b) => b.id),
+    onArrive: (bid) => { w.batchId = bid; w.step = 3; },
+  });
   const batch = w.batchId ? s.importBatches[w.batchId] : null;
   if (w.batchId && !batch) w.batchId = null; // e.g. after Reset demo
   const step = batch ? 3 : w.step;
@@ -364,6 +373,9 @@ function importPage(ctx, id) {
     result = k.card({
       title: 'Import result', eyebrow: 'Step 3', testid: 'import-step3',
       body: [
+        hb && hb === batch.id ? listFilterRow(
+          filterChip(ctx, { title: ATTENTION['import-errors'].title, clearHref: `#/m/portfolios/${id}/import`, onClear: () => { w.batchId = null; w.step = 1; } }),
+          listCount(batch.errors.length, 'row', 'rows')) : null,
         h('div', { class: ['pf-result', `tone-${tone}`] },
           batchChip(k, batch, { testid: 'import-status', size: 'lg' }),
           h('div', { class: 'pf-result-text' },

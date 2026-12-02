@@ -4,7 +4,9 @@
 // Domain logic only through ctx.actions / ctx.selectors; DOM only through ctx.kit.
 import { renderMbaLayout } from './layout.js';
 import { openDocViewer } from './docViewer.js';
+import { homeFilter, filterChip, listCount, listFilterRow } from './home.js';
 import { fmtSize } from '../core/format.js';
+import { ATTENTION, latePlanIds, sentBackPlans } from '../core/home.js';
 // V2 Task 4 (design C13): V1's Midnight-only count-ups, entrance motion and pointer glow are dropped.
 
 const STATUSES = ['draft', 'pending_approval', 'active', 'partially_paid', 'completed', 'defaulted', 'cancelled', 'superseded'];
@@ -17,7 +19,7 @@ const HISTORY_TITLES = {
 const HISTORY_TONES = { approved: 'ok', rejected: 'danger', cancelled: 'neutral', superseded: 'neutral', submitted: 'brand', drafted: 'brand', revised: 'info' };
 
 export function register(router, ctx) {
-  router.on('/m/arrangements', (params, query) => renderMbaLayout(ctx, listPage(ctx, query), 'arrangements'));
+  router.on('/m/arrangements', (params, query) => renderMbaLayout(ctx, listPage(ctx, query || {}), 'arrangements'));
   router.on('/m/arrangements/new', (params, query) => renderMbaLayout(ctx, createPage(ctx, query), 'arrangements'));
   router.on('/m/arrangements/:id', (params) => renderMbaLayout(ctx, detailPage(ctx, params.id), 'arrangements'));
 }
@@ -75,11 +77,23 @@ function arrRow(ctx, s, a) {
 // ------------------------------------------------------------------------------------------
 // List
 
-function listPage(ctx) {
+/** Home's attention filters on this list (V2 Task 5, design §7.2): ?filter=late | returned. */
+const HOME_FILTERS = Object.freeze({ late: latePlanIds, returned: (s) => new Set(sentBackPlans(s).map((a) => a.id)) });
+
+function listPage(ctx, query = {}) {
   const k = ctx.kit;
   const { h } = k;
   const s = ctx.store.get();
   const ui = k.memo('arr.list', () => ({ status: '', q: '', portfolioId: '' }));
+  // Arriving from Home starts from that filter alone, so the rows are the ones Home counted.
+  const fromHome = (status = '') => {
+    Object.assign(ui, { status, q: '', portfolioId: '' });
+    k.memo('table:arr.list', () => ({})).page = 0;
+  };
+  const hf = homeFilter(ctx, query, { allowed: Object.keys(HOME_FILTERS), onArrive: () => fromHome() });
+  // ?status=defaulted ("Plans that defaulted") sets the status filter the tiles below also set.
+  const hs = homeFilter(ctx, query, { key: 'status', allowed: ['defaulted'], onArrive: (st) => fromHome(st) });
+  const only = hf ? HOME_FILTERS[hf](s) : null;
 
   // Needs-attention first (pending approval, then drafts), then newest first.
   const rank = (st) => (st === 'pending_approval' ? 0 : st === 'draft' ? 1 : 2);
@@ -89,7 +103,7 @@ function listPage(ctx) {
   for (const r of all) counts[r.status] = (counts[r.status] || 0) + 1;
 
   const q = ui.q.toLowerCase();
-  const rows = all.filter((r) => (!ui.status || r.status === ui.status)
+  const rows = all.filter((r) => (!only || only.has(r.id)) && (!ui.status || r.status === ui.status)
     && (!ui.portfolioId || r.portfolioId === ui.portfolioId)
     && (!q || r.name.toLowerCase().includes(q) || r.ref.toLowerCase().includes(q) || r.id.toLowerCase().includes(q) || ctx.format.arrangementRef(r.id).toLowerCase().includes(q)));
 
@@ -139,6 +153,9 @@ function listPage(ctx) {
     ],
   });
 
+  const chipFor = hf ? { title: ATTENTION[hf].title }
+    : hs && ui.status === hs ? { title: ATTENTION.defaulted.title, onClear: () => { ui.status = ''; } } : null;
+
   return h('div', { class: 'page page-arrangements' },
     k.pageHeader({
       eyebrow: 'Collections',
@@ -148,6 +165,7 @@ function listPage(ctx) {
     }),
     tiles,
     filters,
+    chipFor ? listFilterRow(filterChip(ctx, { ...chipFor, clearHref: '#/m/arrangements' }), listCount(rows.length, 'plan', 'plans')) : null,
     tbl);
 }
 

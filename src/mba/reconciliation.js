@@ -4,6 +4,7 @@
 // payout vs bank deposit, net of fees and refunds. All figures come from core/reports.js.
 // V2 Task 4 (design C13): V1's Midnight-only count-up figures and method marks are dropped.
 import { renderMbaLayout } from './layout.js';
+import { listCount } from './home.js';
 import { EXCEPTION_TYPES, exceptionLabel, reconOverview, payoutRows } from '../core/reports.js';
 import { auditTitle } from '../core/selectors.js';
 
@@ -71,7 +72,19 @@ function renderList(ctx, query = {}) {
   const { h, pageHeader, card, kpi, tabs, chip, table, filterBar, formatPHP, fmtDateTime, fmtDate, qtag, notice } = ctx.kit;
   const state = ctx.store.get();
   const ui = uiState(ctx);
-  if (query.tab === 'payouts' || query.tab === 'queue') ui.tab = query.tab;
+  // ?tab= opens that tab. V2 Task 5: it applies once per arrival (V1 re-applied it on every render,
+  // so on #/m/reconciliation?tab=queue the Payouts tab could not be opened), and ?tab=queue, which
+  // Home's "Payments that don't match" and Finance's "Match payments" open, starts from the whole
+  // open queue, so its rows are the ones Home counted.
+  const qTab = query.tab === 'payouts' || query.tab === 'queue' ? query.tab : null;
+  if (qTab && (ctx.entering || ui.lastTab !== qTab)) {
+    ui.tab = qTab;
+    if (qTab === 'queue') {
+      Object.assign(ui, { status: 'unresolved', type: '' });
+      ctx.kit.memo('table:recon.queue', () => ({})).page = 0;
+    }
+  }
+  ui.lastTab = qTab;
   const ov = reconOverview(state);
   const unresolved = ov.exceptions.open + ov.exceptions.in_review;
   const payouts = payoutRows(state);
@@ -114,6 +127,7 @@ function renderList(ctx, query = {}) {
       onApply: (v) => { ui.status = v.status || 'unresolved'; ui.type = v.type || ''; ctx.rerender(); },
       onReset: () => { ui.status = 'unresolved'; ui.type = ''; ctx.rerender(); },
     }),
+    h('div', { class: 'list-filter' }, listCount(rows.length, 'exception', 'exceptions')),
     card({
       flush: true,
       body: table({

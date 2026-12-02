@@ -13,6 +13,8 @@
 // the detail page, count-up figures) are dropped. Styles: theme-graphite.css.
 import { renderMbaLayout } from './layout.js';
 import { docChips, docList, openDocViewer } from './docViewer.js';
+import { homeFilter, filterChip, listCount, listFilterRow } from './home.js';
+import { ATTENTION } from '../core/home.js';
 import { STATUS_TONE, fmtSize } from '../core/format.js';
 import { METHOD_MARKS, METHOD_ICONS } from '../borrower/payLogos.js';
 
@@ -207,6 +209,14 @@ function renderList(ctx, query) {
     if (qKey && STATUSES.includes(qKey)) f.status = qKey;
   }
   const tableState = memo('table:transactions.list', () => ({ sortKey: null, dir: 'asc', page: 0 }));
+  // V2 Task 5 (design §7.2): Home's "Payments still being confirmed" opens ?status=pending. Arriving
+  // with it starts from that status alone (the rows are the ones Home counted) and names it in a chip.
+  const hs = homeFilter(ctx, query, {
+    key: 'status',
+    allowed: ['pending'],
+    onArrive: (st) => { Object.assign(f, { status: st, q: '', method: '' }); tableState.page = 0; },
+  });
+  const homeChip = hs && f.status === hs;
 
   const all = vals(state.attempts);
   const counts = Object.fromEntries(STATUSES.map((s) => [s, 0]));
@@ -281,6 +291,7 @@ function renderList(ctx, query) {
       onApply: applyFilters,
       onReset: () => applyFilters({}),
     }),
+    homeChip ? listFilterRow(filterChip(ctx, { title: ATTENTION['pending-payments'].title, clearHref: '#/m/transactions', onClear: () => { f.status = ''; } }), listCount(rows.length, 'payment', 'payments')) : null,
     card({
       flush: true,
       title: f.status ? `${statusLabel(kit, f.status)} transactions` : 'All transactions',

@@ -71,7 +71,7 @@ function emptyState() {
     version: 1,
     role: 'agent', // V2 (design C8): the demo opens as Agent, the typical first-time user (V1: admin)
     view: 'mba',
-    lastRoute: { borrower: '#/b', mba: '#/m/dashboard' },
+    lastRoute: { borrower: '#/b', mba: '#/m/home' }, // V2 (design §7.1): the MBA view starts on Home
     demo: { pendingDelay: 'auto' },
     creditors: {}, portfolios: {}, accounts: {}, arrangements: {}, installments: {},
     tokens: {}, requests: {}, attempts: {}, payments: {}, webhookEvents: {},

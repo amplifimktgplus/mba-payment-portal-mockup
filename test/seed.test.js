@@ -30,7 +30,7 @@ test('test_shape', () => {
   assert.equal(S.version, 1);
   assert.equal(S.role, 'agent'); // V2 (design C8): the demo opens as Agent; V1 opened as Admin
   assert.equal(S.view, 'mba');
-  assert.deepEqual(S.lastRoute, { borrower: '#/b', mba: '#/m/dashboard' });
+  assert.deepEqual(S.lastRoute, { borrower: '#/b', mba: '#/m/home' }); // V2 (design §7.1): the MBA view starts on Home; V1 started on the dashboard
   assert.deepEqual(S.borrower, { token: null, ref: null, verified: false, verifiedAt: null, otp: null, screenOverride: null, error: null, attemptId: null });
   assert.ok(Array.isArray(S.notifications) && Array.isArray(S.audit));
   assert.ok(S.seq.req >= 812 && S.seq.txn >= 4217 && S.seq.ref >= 5000 && S.seq.evt >= 9000);

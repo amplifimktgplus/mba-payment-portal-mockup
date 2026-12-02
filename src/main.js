@@ -18,6 +18,7 @@ import { HEROES } from './data/seed.js';
 import * as kit from './ui/kit.js';
 import { mountShell, borrowerFrame } from './shell/shell.js';
 
+import * as home from './mba/home.js';
 import * as dashboard from './mba/dashboard.js';
 import * as creditors from './mba/creditors.js';
 import * as portfolios from './mba/portfolios.js';
@@ -33,7 +34,9 @@ import { renderBorrower } from './borrower/borrower.js';
 import { playSplash } from './ui/splash.js';
 import { getLook, applyLook } from './ui/look.js';
 
-const MBA_MODULES = [dashboard, creditors, portfolios, accounts, arrangements, requests, transactions, reconciliation, reports, remittances, settings];
+// V2 Task 5 (design §7.1): Home (#/m/home) is the MBA view's start page; the V1 dashboard stays at
+// #/m/dashboard as the Full dashboard.
+const MBA_MODULES = [home, dashboard, creditors, portfolios, accounts, arrangements, requests, transactions, reconciliation, reports, remittances, settings];
 
 function boot() {
   const root = document.getElementById('app');
@@ -62,7 +65,7 @@ function boot() {
   ctx.onRoute = (route) => {
     const s = store.get();
     if (!route.handler || !route.view) {
-      router.go(s.lastRoute[s.view] || '#/m/dashboard');
+      router.go(s.lastRoute[s.view] || '#/m/home');
       return;
     }
     if (s.view !== route.view) actions.setView(store, route.view);

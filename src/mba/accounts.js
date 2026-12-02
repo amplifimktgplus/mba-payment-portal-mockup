@@ -4,6 +4,7 @@
 // preview (no creditor, no amount) with a real QR → send → "Open as borrower".
 // Every change goes through a core action (permission re-checked there); results show as toasts.
 import { renderMbaLayout } from './layout.js';
+import { homeFilter, filterChip, listCount, listFilterRow } from './home.js';
 import {
   h, btn, permBtn, card, table, filterBar, pageHeader, chip, tag, qtag, emptyState, toast, memo, icon,
   tabs, dl, progress, notice, field, input, select, textarea, modal, confirmDialog, closeAllModals,
@@ -11,12 +12,16 @@ import {
   maskMobile, maskEmail, maskTail,
 } from '../ui/kit.js';
 import { ROLE_LABELS } from '../core/permissions.js';
+import { ATTENTION, followUpAccounts, escalatedAccounts } from '../core/home.js';
 
 // V2 Task 4 (design C13): V1's Midnight-only record-page parts (count-up figures, the glass header
 // panel, entrance motion, pointer glow) are dropped; the pages draw one way.
 
+/** Home's attention filters on this list (V2 Task 5, design §7.2): ?filter=followups | escalated. */
+const HOME_FILTERS = Object.freeze({ followups: followUpAccounts, escalated: escalatedAccounts });
+
 export function register(router, ctx) {
-  router.on('/m/accounts', () => renderMbaLayout(ctx, renderList(ctx), 'accounts'));
+  router.on('/m/accounts', (params, query) => renderMbaLayout(ctx, renderList(ctx, query || {}), 'accounts'));
   router.on('/m/accounts/:id', (params) => renderMbaLayout(ctx, renderDetail(ctx, params.id), 'accounts'));
 }
 
@@ -53,10 +58,18 @@ function matches(a, f) {
   return true;
 }
 
-function renderList(ctx) {
+function renderList(ctx, query = {}) {
   const state = ctx.store.get();
   const all = Object.values(state.accounts);
-  const rows = all.filter((a) => matches(a, filters));
+  const hf = homeFilter(ctx, query, {
+    allowed: Object.keys(HOME_FILTERS),
+    onArrive: () => {
+      Object.assign(filters, { q: '', status: '', portfolioId: '', assigneeId: '' });
+      memo('table:accounts', () => ({})).page = 0;
+    },
+  });
+  const only = hf ? new Set(HOME_FILTERS[hf](state).map((a) => a.id)) : null;
+  const rows = all.filter((a) => (!only || only.has(a.id)) && matches(a, filters));
   const balances = new Map(rows.map((a) => [a.id, ctx.selectors.accountBalance(state, a.id)]));
   const unassigned = all.filter((a) => !a.assigneeId).length;
   const disputed = all.filter((a) => a.status === 'disputed').length;
@@ -116,6 +129,7 @@ function renderList(ctx) {
       ],
     }),
     bar,
+    hf ? listFilterRow(filterChip(ctx, { title: ATTENTION[hf].title, clearHref: '#/m/accounts' }), listCount(rows.length, 'borrower', 'borrowers')) : null,
     tbl);
 }
 

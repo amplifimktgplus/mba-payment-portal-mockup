@@ -8,9 +8,9 @@ const BANNER = 'DEMO — no real payments · simulated PayMongo test mode';
 export default async function smoke(page, t) {
   const hash = () => page.evaluate(() => window.location.hash);
 
-  // Boot: default route, banner, header.
+  // Boot: default route (V2 Task 5: Home, design §7.1), banner, header.
   await t.waitFor('page-title');
-  t.assert((await hash()) === '#/m/dashboard', `boot route is ${await hash()}`);
+  t.assert((await hash()) === '#/m/home', `boot route is ${await hash()}`);
   t.assert((await t.textOf('banner-text')) === BANNER, `banner text: ${await t.textOf('banner-text')}`);
   t.assert(await t.exists('img.lockup-logo'), 'logo missing');
 

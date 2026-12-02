@@ -7,6 +7,8 @@
 // Domain logic lives in src/core (actions/selectors); this file only renders and dispatches.
 // V2 Task 4 (design C13): V1's Midnight-only count-up figures, method marks and QR plate are dropped.
 import { renderMbaLayout } from './layout.js';
+import { homeFilter, filterChip, listCount, listFilterRow } from './home.js';
+import { ATTENTION, unopenedRequests } from '../core/home.js';
 
 const STATUSES = ['created', 'sent', 'opened', 'paid', 'expired', 'cancelled'];
 const OPEN = ['created', 'sent', 'opened'];
@@ -71,6 +73,13 @@ function renderList(ctx, query) {
     if (qKey && STATUSES.includes(qKey)) f.status = qKey;
   }
   const tableState = memo('table:requests.list', () => ({ sortKey: null, dir: 'asc', page: 0 }));
+  // V2 Task 5 (design §7.2): Home's "Links not opened yet" opens ?filter=not-opened; arriving with it
+  // starts from that filter alone, so the rows are the ones Home counted.
+  const hf = homeFilter(ctx, query, {
+    allowed: ['not-opened'],
+    onArrive: () => { Object.assign(f, { status: '', q: '', portfolio: '' }); tableState.page = 0; },
+  });
+  const only = hf ? new Set(unopenedRequests(state).map((r) => r.id)) : null;
 
   const all = vals(state.requests);
   const counts = Object.fromEntries(STATUSES.map((s) => [s, 0]));
@@ -83,6 +92,7 @@ function renderList(ctx, query) {
 
   const q = f.q.trim().toLowerCase();
   const filtered = all.filter((r) => {
+    if (only && !only.has(r.id)) return false;
     if (f.status && r.status !== f.status) return false;
     const acc = accountOf(state, r.accountId);
     if (f.portfolio && acc?.portfolioId !== f.portfolio) return false;
@@ -145,10 +155,11 @@ function renderList(ctx, query) {
       onApply: applyFilters,
       onReset: () => applyFilters({}),
     }),
+    hf ? listFilterRow(filterChip(ctx, { title: ATTENTION[hf].title, clearHref: '#/m/requests' }), listCount(rows.length, 'request', 'requests')) : null,
     card({
       flush: true,
       cls: 'rq-list-card',
-      title: f.status ? `${kit.humanize(f.status)} requests` : 'All requests',
+      title: hf ? ATTENTION[hf].title : f.status ? `${kit.humanize(f.status)} requests` : 'All requests',
       actions: tag(`${rows.length.toLocaleString('en-US')} shown`, { tone: 'neutral' }),
       body: table({
         testid: 'rq-table',

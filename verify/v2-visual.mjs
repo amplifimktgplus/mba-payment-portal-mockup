@@ -158,7 +158,10 @@ const BORROWER = [
   },
 ];
 
-const TARGETS = [...MBA, ...BORROWER];
+/** Task 5: Home by role (design §7.2), one target per role (--only home keeps all four). */
+const HOME = ['agent', 'supervisor', 'finance', 'admin'].map((role) => ({ id: `home-${role}`, hash: '#/m/home', role }));
+
+const TARGETS = [...MBA, ...BORROWER, ...HOME];
 
 // ------------------------------------------------------------------------------------------------
 // In-page helpers (installed before each setup)
