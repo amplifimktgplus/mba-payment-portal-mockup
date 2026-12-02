@@ -44,7 +44,7 @@ export function sendPaymentLink(store, accountId, channel) {
   if (['disputed', 'on_hold'].includes(acc.status)) return fail('paused', 'Collection contact is paused while the account is disputed or on hold.');
   if (channel === 'email' && !acc.borrower.email) return fail('no_email', 'No email address on file. Send by SMS instead.');
   const arr = currentArrangement(s, accountId);
-  if (!arr || !LIVE_ARRANGEMENT.includes(arr.status)) return fail('no_arrangement', 'No active arrangement — create or approve one first.');
+  if (!arr || !LIVE_ARRANGEMENT.includes(arr.status)) return fail('no_arrangement', 'No active payment plan — set one up or approve it first.');
   if (!arrangementProgress(s, arr.id).next) return fail('nothing_due', 'Nothing is due on this arrangement.');
   const now = nowOf(s);
   const prior = deliveriesOf(s, accountId, channel);
@@ -84,7 +84,7 @@ export function demoSendEmail(store, accountId) {
   if (['disputed', 'on_hold'].includes(acc.status)) return fail('paused', 'Collection contact is paused while the account is disputed or on hold.');
   if (!acc.borrower.email) return fail('no_email', 'No email address on file. Send by SMS instead.');
   const arr = currentArrangement(s, accountId);
-  if (!arr || !LIVE_ARRANGEMENT.includes(arr.status)) return fail('no_arrangement', 'No active arrangement — create or approve one first.');
+  if (!arr || !LIVE_ARRANGEMENT.includes(arr.status)) return fail('no_arrangement', 'No active payment plan — set one up or approve it first.');
   if (!arrangementProgress(s, arr.id).next) return fail('nothing_due', 'Nothing is due on this arrangement.');
   const open = currentOpenRequest(s, arr.id);
   if (open && (open.deliveries || []).some((d) => d.channel === 'email')) return ok({ already: true, requestId: open.id });

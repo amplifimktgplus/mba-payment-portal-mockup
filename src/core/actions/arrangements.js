@@ -54,9 +54,9 @@ export function createArrangement(store, accountId, terms = {}) {
   const bad = validateTerms(terms);
   if (bad) return bad;
   if (CLOSED_ACCOUNT.includes(acc.status)) return fail('closed', 'This account is closed.');
-  if (acc.status === 'disputed') return fail('paused', 'Resolve the dispute before drafting an arrangement.');
+  if (acc.status === 'disputed') return fail('paused', 'Resolve the dispute before setting up a payment plan.');
   const cur = currentArrangement(s, accountId);
-  if (cur && IN_PROGRESS.includes(cur.status)) return fail('exists', 'This account already has an arrangement in progress — revise it instead.');
+  if (cur && IN_PROGRESS.includes(cur.status)) return fail('exists', 'This account already has a payment plan in progress — revise it instead.');
   const { total, count, firstDue } = terms;
   // An arrangement can agree to less than is owed (settlement discount), never more: otherwise the
   // borrower's "remaining" and the account's current balance would disagree (D§3 anti-goal).
@@ -76,7 +76,7 @@ export function createArrangement(store, accountId, terms = {}) {
       arr.status = 'pending_approval';
       arr.history.push({ action: 'submitted', by: role, at });
       if (a.status !== 'disputed') a.status = 'negotiating';
-      pushNotification(d, `Arrangement awaiting approval: ${borrowerName(a)}`, `#/m/arrangements/${id}`, at);
+      pushNotification(d, `Payment plan waiting for approval: ${borrowerName(a)}`, `#/m/arrangements/${id}`, at);
     } else {
       arr.history.push({ action: 'approved', by: role, at });
       activate(d, arr, at);
@@ -91,7 +91,7 @@ export function submitArrangement(store, id) {
   const denied = guard(store, 'arrangement.draft');
   if (denied) return denied;
   const arr = store.get().arrangements[id];
-  if (!arr) return fail('not_found', 'Arrangement not found.');
+  if (!arr) return fail('not_found', 'Payment plan not found.');
   if (arr.status !== 'draft') return fail('not_draft', 'Only a draft can be submitted.');
   return store.set((d) => {
     const at = stamp(d);
@@ -108,15 +108,15 @@ export function approveArrangement(store, id) {
   const denied = guard(store, 'arrangement.approve');
   if (denied) return denied;
   const arr = store.get().arrangements[id];
-  if (!arr) return fail('not_found', 'Arrangement not found.');
-  if (arr.status !== 'pending_approval') return fail('not_pending', 'Only an arrangement pending approval can be approved.');
+  if (!arr) return fail('not_found', 'Payment plan not found.');
+  if (arr.status !== 'pending_approval') return fail('not_pending', 'Only a payment plan waiting for approval can be approved.');
   return store.set((d) => {
     const at = stamp(d);
     const a = d.arrangements[id];
     a.history.push({ action: 'approved', by: d.role, at });
     activate(d, a, at);
     appendAudit(d, { action: 'arrangement.approve', target: id, accountId: a.accountId, before: 'pending_approval', after: a.status, detail: `Approved by ${ROLE_LABELS[d.role]}` });
-    pushNotification(d, `Arrangement approved: ${borrowerName(d.accounts[a.accountId])}`, `#/m/arrangements/${id}`, at);
+    pushNotification(d, `Payment plan approved: ${borrowerName(d.accounts[a.accountId])}`, `#/m/arrangements/${id}`, at);
     return ok({ status: a.status });
   });
 }
@@ -126,8 +126,8 @@ export function rejectArrangement(store, id, reason) {
   const denied = guard(store, 'arrangement.approve');
   if (denied) return denied;
   const arr = store.get().arrangements[id];
-  if (!arr) return fail('not_found', 'Arrangement not found.');
-  if (arr.status !== 'pending_approval') return fail('not_pending', 'Only an arrangement pending approval can be rejected.');
+  if (!arr) return fail('not_found', 'Payment plan not found.');
+  if (arr.status !== 'pending_approval') return fail('not_pending', 'Only a payment plan waiting for approval can be sent back.');
   const note = String(reason ?? '').trim();
   if (!note) return fail('reason_required', 'Enter a reason for the agent.');
   return store.set((d) => {
@@ -136,7 +136,7 @@ export function rejectArrangement(store, id, reason) {
     a.status = 'draft';
     a.history.push({ action: 'rejected', by: d.role, at, note });
     appendAudit(d, { action: 'arrangement.reject', target: id, accountId: a.accountId, detail: note, before: 'pending_approval', after: 'draft' }, at);
-    pushNotification(d, `Arrangement returned to draft: ${borrowerName(d.accounts[a.accountId])}`, `#/m/arrangements/${id}`, at);
+    pushNotification(d, `Payment plan sent back: ${borrowerName(d.accounts[a.accountId])}`, `#/m/arrangements/${id}`, at);
     return ok();
   });
 }
@@ -151,8 +151,8 @@ export function reviseArrangement(store, id, terms = {}) {
   if (denied) return denied;
   const s = store.get();
   const old = s.arrangements[id];
-  if (!old) return fail('not_found', 'Arrangement not found.');
-  if (!['active', 'partially_paid', 'defaulted'].includes(old.status)) return fail('not_revisable', 'Only an active, partially paid or defaulted arrangement can be revised.');
+  if (!old) return fail('not_found', 'Payment plan not found.');
+  if (!['active', 'partially_paid', 'defaulted'].includes(old.status)) return fail('not_revisable', 'Only an active, partially paid or defaulted payment plan can be revised.');
   const bad = validateTerms(terms);
   if (bad) return bad;
   const paidInsts = installmentsOf(s, id).filter((i) => i.status === 'paid');
@@ -214,8 +214,8 @@ export function cancelArrangement(store, id) {
   const denied = guard(store, 'arrangement.cancel');
   if (denied) return denied;
   const arr = store.get().arrangements[id];
-  if (!arr) return fail('not_found', 'Arrangement not found.');
-  if (!['draft', 'pending_approval', 'active', 'partially_paid', 'defaulted'].includes(arr.status)) return fail('not_cancellable', 'This arrangement cannot be cancelled.');
+  if (!arr) return fail('not_found', 'Payment plan not found.');
+  if (!['draft', 'pending_approval', 'active', 'partially_paid', 'defaulted'].includes(arr.status)) return fail('not_cancellable', 'This payment plan cannot be cancelled.');
   return store.set((d) => {
     const at = stamp(d);
     const a = d.arrangements[id];
@@ -247,7 +247,7 @@ export function addAttachment(store, arrangementId, { filename, size } = {}) {
   if (denied) return denied;
   const s = store.get();
   const arr = s.arrangements[arrangementId];
-  if (!arr) return fail('not_found', 'Arrangement not found.');
+  if (!arr) return fail('not_found', 'Payment plan not found.');
   const name = String(filename ?? '').trim();
   if (!name) return fail('filename_required', 'Choose a file.');
   const bytes = Number(size);

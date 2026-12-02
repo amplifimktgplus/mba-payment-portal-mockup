@@ -553,7 +553,7 @@ function B6(ctx, d) {
       h('p', { class: 'bdemo-note', testid: 'pending-demo-note' }, tag('DEMO', { tone: 'brand' }),
         h('span', {}, auto
           ? `This payment confirms on its own in about ${Math.round(POLICIES.pendingDelayMs / 1000)} seconds.`
-          : 'Resolve it from MBA view → Transactions → Simulate webhook.')),
+          : 'Resolve it from MBA view → Payments → Simulate webhook.')),
     ],
   });
 }

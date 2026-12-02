@@ -164,7 +164,7 @@ export function deliverWebhook(store, attemptId, kind) {
     }
     appendAudit(d, { role: 'system', action: 'webhook.paid', target: attemptId, accountId: acc.id, detail: `Verified and posted once · ${formatPHP(pay.gross)} · ${pay.method}`, before: 'pending', after: 'paid' });
     pushNotification(d, `Payment verified: ${name} ${formatPHP(pay.gross)}`, `#/m/transactions/${attemptId}`, at);
-    if (completed) pushNotification(d, `Arrangement completed: ${name} — account settled`, `#/m/accounts/${acc.id}`, at);
+    if (completed) pushNotification(d, `Payment plan completed: ${name} — account settled`, `#/m/accounts/${acc.id}`, at);
     if (onThisBorrower) { d.borrower.loanId = acc.id; d.borrower.screenOverride = completed ? 'B9' : 'B8'; d.borrower.attemptId = attemptId; }
     return ok({ eventId: evId, paymentId: pay.id, completed });
   });
@@ -226,7 +226,7 @@ export function refundPayment(store, paymentId) {
     }
     appendAudit(d, { action: 'payment.refund', target: pay.attemptId, accountId: acc.id, detail: `Refunded ${formatPHP(pay.gross)}${reopened ? ' — arrangement reopened, account no longer Settled' : ''}`, before: 'paid', after: 'refunded' });
     pushNotification(d, `Refund issued: ${borrowerName(acc)} ${formatPHP(pay.gross)}`, `#/m/transactions/${pay.attemptId}`, at);
-    if (reopened) pushNotification(d, `Supervisor alert: refund reopened ${borrowerName(acc)}'s arrangement`, `#/m/accounts/${acc.id}`, at);
+    if (reopened) pushNotification(d, `Supervisor alert: refund reopened ${borrowerName(acc)}'s payment plan`, `#/m/accounts/${acc.id}`, at);
     return ok({ reopened });
   });
 }

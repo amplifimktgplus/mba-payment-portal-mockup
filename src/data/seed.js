@@ -976,7 +976,7 @@ export function createSeedState(seed = DEFAULT_SEED) {
   }
   notes.push({ at: ts('2026-11-25', 21, 10), text: `Reconciliation exception: Stale pending (${marks.pendingStale.id})`, link: '#/m/reconciliation' });
   const pendArr = Object.values(S.arrangements).filter((a) => a.status === 'pending_approval').sort(byTime('createdAt')).at(-1);
-  notes.push({ at: addMinutes(pendArr.createdAt, 5), text: `Arrangement awaiting approval: ${borrowerName(S.accounts[pendArr.accountId])}`, link: `#/m/arrangements/${pendArr.id}` });
+  notes.push({ at: addMinutes(pendArr.createdAt, 5), text: `Payment plan waiting for approval: ${borrowerName(S.accounts[pendArr.accountId])}`, link: `#/m/arrangements/${pendArr.id}` });
   notes.push({ at: ts('2026-11-25', 0, 1), text: `Request expired → replacement created: Luis M. (${S.requests[Object.values(S.requests).find((r) => r.accountId === 'ac_luis' && r.status === 'expired').replacedById].id})`, link: '#/m/accounts/ac_luis' });
   notes.sort(byTime('at')).reverse();
   S.notifications = notes.map((n, i) => ({ id: `nt_${String(i + 1).padStart(4, '0')}`, ...n, read: i >= 3 }));
