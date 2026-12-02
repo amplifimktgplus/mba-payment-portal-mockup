@@ -24,6 +24,9 @@ export const HEROES = Object.freeze([
   { key: 'ben', accountId: 'ac_ben', token: 'Ud9HqK4sZw2MtB7xRc5PnY', ref: 'MBA-REF-2026-001877', label: 'Defaulted (MBA view)', view: 'mba', entry: 'mba', route: '#/m/accounts/ac_ben', defaultOutcome: 'success' },
 ]);
 
+/** V2 (design §9): Juan D.'s loans, his V1 Sample Bank account plus the two addJuanLoans() adds. */
+export const JUAN_LOANS = Object.freeze(['ac_juan', 'ac_juan_dl', 'ac_juan_tc']);
+
 const CREDITORS = [
   { id: 'cr_sb', name: 'Sample Bank (demo)', commissionPct: 15 },
   { id: 'cr_dl', name: 'Demo Lender (demo)', commissionPct: 18 },
@@ -901,6 +904,62 @@ export function createSeedState(seed = DEFAULT_SEED) {
       audit(f.at, 'agent', 'attachment.upload', f.id, S.arrangements[f.arrangementId].accountId, `${f.filename} (v${f.version})`);
     }
   }
+
+  // ---------------------------------------------------------------- V2: Juan's two other loans (design §9)
+  /**
+   * Juan D. also owes Demo Lender (demo) and Telco Demo (demo). Each account is the same person as
+   * ac_juan (same mobile and name), with one plan agreed on a call on 26 Nov and approved that
+   * morning, its own link, and installment 1's request created at approval but not yet delivered.
+   * It runs after every V1 stage and uses fixed values only (no rng, R or pick), so every V1 record
+   * is unchanged (test/person.test.js pins V1's fingerprint). The requests take the next MBA-REQ
+   * numbers, as a request created at run time would.
+   */
+  function addJuanLoans(S) {
+    const day = '2026-11-26';
+    const borrower = { first: 'Juan', lastInitial: 'D', mobile: '+639171237310', email: 'juan.d@example.com' };
+    const loans = [
+      {
+        id: 'ac_juan_dl', refN: 4823, portfolioId: 'pf_dla', creditorAccountNo: 'DL-5180236', placedBalance: 720000, assigneeId: 'ag_2',
+        contactAt: ts(day, 9, 10), note: 'Agreed 4 × ₱1,800 monthly on the call',
+        plan: { id: 'ar_juan_dl', total: 720000, count: 4, firstDue: '2026-12-12', createdAt: ts(day, 9, 15), approvedAt: ts(day, 9, 40) },
+        token: 'Lm4QwT8zRv2NcX6pHs3KdA', uploader: 'Paolo M.',
+        files: [['contract', 'Loan contract', 184320], ['agreement', 'Signed agreement', 215040]],
+      },
+      {
+        id: 'ac_juan_tc', refN: 4824, portfolioId: 'pf_tdb', creditorAccountNo: 'TD-90071455', placedBalance: 270000, assigneeId: 'ag_3',
+        contactAt: ts(day, 9, 20), note: 'Agreed 3 × ₱900 monthly on the call',
+        plan: { id: 'ar_juan_tc', total: 270000, count: 3, firstDue: '2026-12-18', createdAt: ts(day, 9, 25), approvedAt: ts(day, 9, 45) },
+        token: 'Gt7VnB2xQk9WmR4sZc8LpE', uploader: 'Bea R.',
+        files: [['contract', 'Postpaid service contract', 163840], ['agreement', 'Signed agreement', 198656]],
+      },
+    ];
+    const refOf = (n) => `MBA-REF-2026-${String(n).padStart(6, '0')}`;
+    const takenRefs = new Set(Object.values(S.accounts).map((a) => a.ref));
+    for (const L of loans) {
+      let n = L.refN;
+      while (takenRefs.has(refOf(n))) n += 1; // a taken ref → the next free number
+      takenRefs.add(refOf(n));
+      const acc = account({
+        id: L.id, ref: refOf(n), portfolioId: L.portfolioId, creditorAccountNo: L.creditorAccountNo, ...borrower,
+        placedBalance: L.placedBalance, assigneeId: L.assigneeId, status: S.accounts.ac_juan.status,
+      });
+      contact(acc, L.contactAt, 'agreement', 'call', L.note);
+      const { arr, insts } = arrangement(acc, { ...L.plan, status: 'active' });
+      token(arr, L.plan.approvedAt, L.token);
+      const req = request(arr, insts[0], L.plan.approvedAt);
+      delete S.requests[req.id]; // V1's renumbering has run: give it the next MBA-REQ number
+      req.id = seqId('MBA-REQ', S.seq.req++);
+      S.requests[req.id] = req;
+      insts[0].status = 'due'; // an installment with an open request is due (as createRequest() does)
+      for (const [sample, name, size] of L.files) {
+        const id = oid('at');
+        const filename = `${name} ${acc.ref}.pdf`;
+        S.attachments[id] = { id, arrangementId: arr.id, filename, size, uploader: L.uploader, at: L.plan.approvedAt, version: 1, sample };
+        audit(L.plan.approvedAt, 'agent', 'attachment.upload', id, acc.id, `${filename} (v1)`); // every upload is audited (V3 §19)
+      }
+    }
+  }
+  addJuanLoans(S);
 
   // ---------------------------------------------------------------- audit + notifications
   auditRows.sort(byTime('at'));

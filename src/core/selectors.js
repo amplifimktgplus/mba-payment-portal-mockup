@@ -271,6 +271,35 @@ export function paymentHistory(state, filters = {}) {
   return out.sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : a.id < b.id ? 1 : -1));
 }
 
+// ---- One person, several loans (V2, design §9 / C5). Demo rule: two accounts belong to the same
+// person when the normalised mobile AND the first name + last initial both match (V3 §5 treats a
+// shared mobile alone as "warning only": families, shared phones). MBA's real rule is Q-29; this is
+// the one place to change it.
+
+/** Digits only; a local '0' + 10 digits becomes '63' + those 10 digits. Empty input → null. */
+export function normalizeMobile(mobile) {
+  const digits = String(mobile ?? '').replace(/\D/g, '');
+  if (!digits) return null;
+  return /^0\d{10}$/.test(digits) ? `63${digits.slice(1)}` : digits;
+}
+
+/** 'mobile|first|lastinitial' (lower case) for an account's borrower; null without a mobile. */
+export function personKey(account) {
+  const b = account?.borrower;
+  const mobile = normalizeMobile(b?.mobile);
+  if (!mobile) return null;
+  return `${mobile}|${String(b.first ?? '').trim().toLowerCase()}|${String(b.lastInitial ?? '').trim().toLowerCase()}`;
+}
+
+/** Every account of the same person as accountId, sorted by id. [] for an unknown id; [account] without a mobile. */
+export function personAccounts(state, accountId) {
+  const acc = state?.accounts?.[accountId];
+  if (!acc) return [];
+  const key = personKey(acc);
+  if (!key) return [acc];
+  return vals(state.accounts).filter((a) => personKey(a) === key).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+}
+
 /** Open exception counts by type (dashboard / reconciliation summary). */
 export function exceptionSummary(state) {
   const out = {};
