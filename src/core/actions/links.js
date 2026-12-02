@@ -69,6 +69,42 @@ export function sendPaymentLink(store, accountId, channel) {
   });
 }
 
+/**
+ * V2 Task 11 (design §8.2, §10): Demo tools' QR-journey shortcut. Sends the plan's link by email the
+ * way sendPaymentLink does, as the agent, so the journey can start from the borrower's inbox. While
+ * the plan's open request has no email yet it skips two of V1's checks: the role (any presenter role
+ * can press the shortcut) and the resend cooldown. Every other rule stays (paused, no email on file,
+ * no live plan, nothing due, the daily limit). Once the open request has an email it returns
+ * {ok, already: true} and sends nothing. Audited as the agent's request.send.
+ */
+export function demoSendEmail(store, accountId) {
+  const s = store.get();
+  const acc = s.accounts[accountId];
+  if (!acc) return fail('not_found', 'Account not found.');
+  if (['disputed', 'on_hold'].includes(acc.status)) return fail('paused', 'Collection contact is paused while the account is disputed or on hold.');
+  if (!acc.borrower.email) return fail('no_email', 'No email address on file. Send by SMS instead.');
+  const arr = currentArrangement(s, accountId);
+  if (!arr || !LIVE_ARRANGEMENT.includes(arr.status)) return fail('no_arrangement', 'No active arrangement — create or approve one first.');
+  if (!arrangementProgress(s, arr.id).next) return fail('nothing_due', 'Nothing is due on this arrangement.');
+  const open = currentOpenRequest(s, arr.id);
+  if (open && (open.deliveries || []).some((d) => d.channel === 'email')) return ok({ already: true, requestId: open.id });
+  const now = nowOf(s);
+  if (deliveriesOf(s, accountId, 'email').filter((d) => sameDay(d.at, now)).length >= POLICIES.resendMaxPerDay) {
+    return fail('daily_limit', `The daily limit of ${POLICIES.resendMaxPerDay} sends by email has been reached.`);
+  }
+  const to = maskEmail(acc.borrower.email);
+  return store.set((d) => {
+    const at = stamp(d);
+    const a = d.arrangements[arr.id];
+    const tok = ensureToken(d, a, at);
+    const req = ensureOpenRequest(d, a, at);
+    req.deliveries.push({ channel: 'email', to, at, by: 'agent' });
+    if (req.status === 'created') req.status = 'sent';
+    appendAudit(d, { role: 'agent', action: 'request.send', target: req.id, accountId, detail: 'Demo tools sent the email as the agent' });
+    return ok({ requestId: req.id, token: tok.token, url: QR_BASE + tok.token, channel: 'email', to });
+  });
+}
+
 /** Revoke the account's active link(s). The borrower then sees B10. */
 export function revokeLink(store, accountId) {
   const denied = guard(store, 'request.revoke');

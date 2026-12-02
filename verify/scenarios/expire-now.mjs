@@ -100,8 +100,11 @@ export default async function expireNow(page, t) {
   t.assert(iR >= 0 && order[iR + 1] === `rq-row-${reqId}`, `expired row should follow its replacement: ${order.join(',')}`);
 
   // 5. Juan's link still works: B1 (not B10) → verified → B3 with the same amount, Overdue.
+  // V2 (Task 11): Juan's shortcut opens his demo inbox; the email's button opens his link.
   await t.click('demo-tools');
   await t.click('hero-juan');
+  await t.waitFor('inbox');
+  await t.click('inbox-open');
   await t.waitFor('[data-screen="B1"]');
   const v = await page.evaluate(() => {
     const { store, ctx } = window.__MBA__;

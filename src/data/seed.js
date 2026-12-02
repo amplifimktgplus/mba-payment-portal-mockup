@@ -11,9 +11,12 @@ import { maskMobile, maskEmail, seqId, borrowerName } from '../core/format.js';
 
 export const DEFAULT_SEED = 20261126;
 
-/** Hero accounts reachable from the Demo tools shortcuts (D§8). */
+/**
+ * Hero accounts reachable from the Demo tools shortcuts (D§8). V2 Task 11 (design §10): Juan's opens
+ * the QR journey from his demo inbox (entry 'inbox': Demo tools send the email first if needed).
+ */
 export const HEROES = Object.freeze([
-  { key: 'juan', accountId: 'ac_juan', token: 'hT7qPz2KmW9vXc4RbN8sLd', ref: 'MBA-REF-2026-004821', label: 'Email link — happy path', view: 'borrower', entry: 'token', defaultOutcome: 'success' },
+  { key: 'juan', accountId: 'ac_juan', token: 'hT7qPz2KmW9vXc4RbN8sLd', ref: 'MBA-REF-2026-004821', label: 'QR journey · 3 loans', view: 'borrower', entry: 'inbox', defaultOutcome: 'success' },
   { key: 'maria', accountId: 'ac_maria', token: 'Wm3sVq8YtE6pLk2HdR9cXa', ref: 'MBA-REF-2026-003156', label: 'Pending payment', view: 'borrower', entry: 'token', defaultOutcome: 'pending' },
   { key: 'carlo', accountId: 'ac_carlo', token: 'Bn5RkT2wQz7mYc9HsP4vJe', ref: 'MBA-REF-2026-002974', label: 'Failed then retry', view: 'borrower', entry: 'token', defaultOutcome: 'success' },
   { key: 'ana', accountId: 'ac_ana', token: 'Ky8dNf3GqW6tZp2XbM7rLs', ref: 'MBA-REF-2026-001538', label: 'Final installment → Settled', view: 'borrower', entry: 'token', defaultOutcome: 'success' },

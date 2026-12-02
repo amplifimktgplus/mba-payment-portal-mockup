@@ -8,11 +8,20 @@ import { join } from 'node:path';
 
 export const screenSel = (n) => `[data-screen="${n}"]`;
 
-/** Opens a hero scenario from the Demo tools drawer. */
+/**
+ * Opens a hero scenario from the Demo tools drawer. V2 (Task 11): a shortcut that opens the
+ * borrower's demo inbox (Juan's: Demo tools send his email first) is followed through the email's
+ * button, so the scenario lands on the link (#/b/t/<token>, B1) as before.
+ */
 export async function openHero(t, key) {
   await t.click('demo-tools');
   await t.waitFor('demo-drawer');
   await t.click(`hero-${key}`);
+  if (await t.page.evaluate(() => window.location.hash.startsWith('#/b/inbox'))) {
+    await t.waitFor('inbox');
+    await t.click('inbox-open');
+    await t.waitUntil(() => window.location.hash.startsWith('#/b/t/'));
+  }
 }
 
 /** The 6-digit code from the newest demo SMS toast. */

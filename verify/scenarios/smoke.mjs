@@ -1,9 +1,10 @@
-// Smoke (plan Task 4; V2 Tasks 5–6): no console errors; the short menu's four main items and the
+// Smoke (plan Task 4; V2 Tasks 5–6, 11): no console errors; the short menu's four main items and the
 // seven More tools pages each show a non-empty page title; More tools opens on click, stays open on
 // its pages and shows its badge sum when closed; the Full dashboard lights Home; the view toggle
 // switches views and restores each view's last route; role switcher, global search (also by mobile,
-// with the "3 loans" chip), Help → What each section does, notifications and Demo tools work;
-// the phone dock at 375 px; Reset demo restores the seed.
+// with the "3 loans" chip), Help → What each section does, notifications and Demo tools work (no
+// Look switch; Juan's shortcut opens his inbox with one email); the phone dock at 375 px; Reset
+// demo restores the seed (role "Agent", the MBA view on #/m/home).
 
 const MAIN = ['home', 'accounts', 'arrangements', 'transactions'];
 const MORE = ['requests', 'creditors', 'portfolios', 'reconciliation', 'reports', 'remittances', 'settings'];
@@ -155,21 +156,40 @@ export default async function smoke(page, t) {
   await page.setViewport({ width: 1440, height: 900, deviceScaleFactor: 1 });
   await t.settle();
 
-  // Demo tools → hero shortcut opens Juan's link as a fresh borrower session (B1).
+  // Demo tools (V2 Task 11): no Look switch (design C7, one look); Start the MBA tour (Task 9).
   await t.click('demo-tools');
   await t.waitFor('demo-drawer');
+  t.assert(!(await t.exists('look-switch')), 'Demo tools must not offer the Look switch');
+  t.assert(await t.exists('demo-start-tour'), 'Demo tools: Start the MBA tour is missing');
   t.assert((await t.textOf('demo-clock')).includes('Nov 26, 2026, 10:00 AM'), 'demo clock text');
+  // Juan's shortcut, "QR journey · 3 loans": Demo tools send his email as the agent (whatever the
+  // role: Supervisor here), then his demo inbox opens with that one email. A second press sends
+  // nothing more. The email's link opens a fresh borrower session (B1).
+  const demoSends = () => t.state((st) => st.audit.filter((a) => a.action === 'request.send' && a.role === 'agent' && a.detail === 'Demo tools sent the email as the agent').length);
+  const inboxEmails = () => page.$$eval('[data-testid^="inbox-email-"]', (els) => els.length);
+  t.assert((await t.textOf('hero-juan')).includes('QR journey · 3 loans'), `hero-juan: ${await t.textOf('hero-juan')}`);
   await t.click('hero-juan');
+  await t.waitUntil(() => window.location.hash === '#/b/inbox?account=ac_juan');
+  await t.waitFor('inbox');
+  t.assert(!(await t.exists('demo-drawer')), 'drawer should close after picking a hero');
+  t.assert((await inboxEmails()) === 1, `Juan's inbox should hold one email, has ${await inboxEmails()}`);
+  t.assert((await demoSends()) === 1, `one email sent by Demo tools as the agent, got ${await demoSends()}`);
+  await t.click('demo-tools');
+  await t.click('hero-juan');
+  await t.waitFor('inbox');
+  t.assert((await inboxEmails()) === 1 && (await demoSends()) === 1, 'a second press must not send a second email');
+  await t.click('inbox-open');
   await t.waitUntil(() => window.location.hash.startsWith('#/b/t/'));
   await t.waitFor('[data-screen="B1"]');
-  t.assert(!(await t.exists('demo-drawer')), 'drawer should close after picking a hero');
 
   // Ben is an MBA-view scenario.
   await t.click('demo-tools');
   await t.click('hero-ben');
   await t.waitUntil(() => window.location.hash === '#/m/accounts/ac_ben');
 
-  // Reset demo: change things, reset, confirm the seed is back.
+  // Reset demo: change things, reset, confirm the seed is back. V2 (design C8, §10; Task 11): role
+  // "Agent" (V1: Admin), the MBA view on Home, no borrower session, and Juan's inbox empty again.
+  t.assert((await t.state((s) => s.role)) === 'supervisor', 'the role before Reset demo should still be Supervisor');
   await t.click('demo-tools');
   await t.click('delay-manual');
   t.assert((await t.state((s) => s.demo.pendingDelay)) === 'manual', 'pending delay did not switch to manual');
@@ -177,11 +197,18 @@ export default async function smoke(page, t) {
   await t.waitFor('reset-confirm');
   await t.click('reset-confirm-ok');
   await t.waitFor('reset-toast');
-  const s = await t.state((st) => ({ role: st.role, delay: st.demo.pendingDelay, token: st.borrower.token, tick: st.seq.tick, unread: st.notifications.filter((n) => !n.read).length }));
-  // V2 (design C8): the seed's role is Agent, so Reset demo restores Agent (V1: Admin).
-  t.assert(s.role === 'agent' && s.delay === 'auto' && s.token === null, `reset did not restore seed: ${JSON.stringify(s)}`);
+  await t.waitUntil(() => window.location.hash === '#/m/home');
+  const s = await t.state((st) => ({
+    role: st.role, delay: st.demo.pendingDelay, token: st.borrower.token, verified: st.borrower.verified, mbaRoute: st.lastRoute.mba,
+    tick: st.seq.tick, unread: st.notifications.filter((n) => !n.read).length,
+    juanEmails: Object.values(st.requests).filter((r) => r.accountId.startsWith('ac_juan')).flatMap((r) => r.deliveries).filter((d) => d.channel === 'email').length,
+  }));
+  t.assert(s.role === 'agent' && s.delay === 'auto' && s.token === null && !s.verified, `reset did not restore seed: ${JSON.stringify(s)}`);
+  t.assert(s.mbaRoute === '#/m/home' && s.juanEmails === 0, `reset: MBA route ${s.mbaRoute}, Juan's emails ${s.juanEmails}`);
+  const shown = await page.$eval('[data-testid="role-switcher"]', (sel) => sel.options[sel.selectedIndex].textContent.trim());
+  t.assert(shown === 'Agent', `the role switcher shows "${shown}" after Reset demo`);
   t.assert(s.unread === before, `reset did not restore notifications: ${s.unread} vs ${before}`);
-  t.log(`reset → ${JSON.stringify(s)}`);
+  t.log(`reset → ${JSON.stringify(s)}; role switcher "${shown}"`);
 
   // Reload keeps the place (persistence).
   await t.click('nav-transactions');

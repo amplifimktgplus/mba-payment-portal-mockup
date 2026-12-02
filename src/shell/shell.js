@@ -36,7 +36,12 @@ function heroAccountName(state, hero) {
   return a ? borrowerName(a) : hero.key;
 }
 
-/** Opens a hero scenario (D§8 shortcuts). Borrower heroes start a fresh borrower session. */
+/**
+ * Opens a hero scenario (D§8 shortcuts). Borrower heroes start a fresh borrower session.
+ * V2 Task 11 (design §8.2, §10): Juan's (entry 'inbox') starts the QR journey from his demo inbox.
+ * Demo tools first send the plan's email as the agent when none has gone out for what is due
+ * (demoSendEmail), then the Borrower view opens at #/b/inbox?account=<id>.
+ */
 export function openHero(ctx, hero) {
   const { store, actions, router } = ctx;
   shellUi.drawerOpen = false;
@@ -46,6 +51,12 @@ export function openHero(ctx, hero) {
     return;
   }
   actions.exitBorrower(store);
+  if (hero.entry === 'inbox') {
+    const sent = actions.demoSendEmail(store, hero.accountId);
+    if (!sent.ok) toast(sent.message, { kind: 'warn', testid: 'hero-toast' });
+    router.go(`#/b/inbox?account=${hero.accountId}`);
+    return;
+  }
   if (hero.entry === 'ref') {
     // Manual path: land on B0 (reference entry) with the reference typed in; the presenter
     // presses Continue. B0 shows nothing about the account, so the privacy rule holds.
@@ -140,7 +151,9 @@ function renderDrawer(ctx) {
 }
 
 /** Restores the seed and returns to the current view's start screen. V2 Task 9: the tour is
- *  forgotten too, so Home's "First time here?" card comes back. */
+ *  forgotten too, so Home's "First time here?" card comes back. V2 Task 11 (design §10): the seed
+ *  brings back role Agent, the MBA view's route #/m/home, an empty borrower session (and so an
+ *  empty demo inbox); clearMemo() drops the borrower screens' and the inbox's view state. */
 export function resetDemo(ctx) {
   shellUi.drawerOpen = false;
   closeAllModals();
