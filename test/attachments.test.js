@@ -104,21 +104,24 @@ test('test_every_seeded_upload_is_audited', () => {
   assert.equal(new Set(ids).size, ids.length, 'audit ids are unique');
 });
 
-test('test_store_drops_the_superseded_v1_copy', () => {
+// V2 (2026-12-03, design §11): V2 shares the github.io origin with V1 and must never remove V1's
+// saved data, so LEGACY_KEYS is empty and loading leaves 'mba-demo-v1' in place. V1's version of
+// this test (test_store_drops_the_superseded_v1_copy) asserted the removal and V1's key 'mba-demo-v2'.
+test('test_store_leaves_the_v1_copy_alone', () => {
   const mem = () => {
     const m = new Map();
     return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k), has: (k) => m.has(k) };
   };
   const seed = () => createSeedState();
-  assert.deepEqual([...LEGACY_KEYS], ['mba-demo-v1']);
+  assert.deepEqual([...LEGACY_KEYS], []);
   const a = mem();
   a.setItem('mba-demo-v1', '{"version":1}');
   createStore({ storage: a, seed });
-  assert.equal(a.has('mba-demo-v1'), false, 'v1 copy removed on load');
+  assert.equal(a.has('mba-demo-v1'), true, 'V1 copy left alone on load');
   // a store on another key (tests, tools) leaves other entries alone
   const b = mem();
   b.setItem('mba-demo-v1', 'x');
   createStore({ storage: b, key: 'other-key', seed });
   assert.equal(b.has('mba-demo-v1'), true);
-  assert.equal(STORAGE_KEY, 'mba-demo-v2');
+  assert.equal(STORAGE_KEY, 'mba-portal-v2:state');
 });

@@ -1,31 +1,19 @@
-// Look switch (2026-11-26, user request: roll the "Midnight" design option into the demo).
-// 'midnight' is the default; 'classic' is the previous design, kept one click away in Demo tools.
-// The choice is a per-browser convenience (localStorage 'mba-look'); ?look=classic|midnight in the
-// URL overrides it for one load (used by checks). All Midnight styling is scoped under
-// html[data-look="midnight"], so Classic renders exactly as before.
-export const LOOKS = Object.freeze(['midnight', 'classic']);
-const KEY = 'mba-look';
+// Look (V2, 2026-12-03, design C7): Graphite is V2's only look. Midnight and Classic stay in V1, and
+// V2 has no Look switch. Nothing here reads storage or the URL, so V1's 'mba-look' key and its
+// ?look= override are never touched. Every V1 branch guarded by isMidnight() now takes its Classic
+// path; the Graphite CSS (V2 Task 4) styles that markup.
+export const LOOKS = Object.freeze(['graphite']);
 
 export function getLook() {
-  try {
-    const q = new URLSearchParams(location.search).get('look');
-    if (LOOKS.includes(q)) return q;
-    const v = localStorage.getItem(KEY);
-    if (LOOKS.includes(v)) return v;
-  } catch { /* storage or URL unavailable: fall through */ }
-  return 'midnight';
+  return 'graphite';
 }
 
-export function applyLook(look) {
-  document.documentElement.dataset.look = LOOKS.includes(look) ? look : 'midnight';
+/** Marks the page as Graphite: html[data-look="graphite"]. */
+export function applyLook() {
+  document.documentElement.dataset.look = 'graphite';
 }
 
-/** Switches the look, remembers it, and tells the app to redraw. */
-export function setLook(look) {
-  if (!LOOKS.includes(look)) return;
-  try { localStorage.setItem(KEY, look); } catch { /* private mode: still switch for this page */ }
-  applyLook(look);
-  window.dispatchEvent(new CustomEvent('mba-look', { detail: look }));
-}
+/** Does nothing: V2 has one look. Kept so existing callers need no change. */
+export function setLook() {}
 
-export const isMidnight = () => document.documentElement.dataset.look === 'midnight';
+export const isMidnight = () => false;

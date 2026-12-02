@@ -8,6 +8,8 @@ dist/
 verify/shots/
 verify/*-output.txt
 verify/REPORT.md
+verify/shots-v2/
+verify/REPORT-v2.md
 
 # Local-only working material
 docs/

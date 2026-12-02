@@ -7,7 +7,7 @@
 //   the e2e walkthroughs are not covered. ?splash=1 forces it, ?splash=0 suppresses it.
 import logoWhiteSvg from '../assets/mba_logo_white.svg';
 
-const SEEN_KEY = 'mba-splash-seen';
+const SEEN_KEY = 'mba-portal-v2:splash'; // V2's own sessionStorage key; V1's 'mba-splash-seen' is never touched
 const LOGO_URL = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(logoWhiteSvg)}`;
 const HOLD_MS = 1750; // when the exit starts
 const EXIT_MS = 700; // a little longer than the .splash.is-out transition (0.65 s)

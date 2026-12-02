@@ -7,10 +7,11 @@ import { createSeedState } from '../data/seed.js';
 import { DEMO_NOW, addSeconds } from './clock.js';
 import { seqId } from './format.js';
 
-// v2 (2026-11-26): the seed gained contract files, so a browser holding v1 state starts fresh.
-export const STORAGE_KEY = 'mba-demo-v2';
-/** Superseded keys, removed on load so an old copy never competes for the storage quota. */
-export const LEGACY_KEYS = Object.freeze(['mba-demo-v1']);
+// V2 (2026-12-03, design §11): V2 shares the github.io origin with V1, so it has its own key and
+// never reads, writes or removes V1's keys ('mba-demo-v1', 'mba-demo-v2', 'mba-look', 'mba-splash-seen').
+export const STORAGE_KEY = 'mba-portal-v2:state';
+/** Superseded keys removed on load. Empty in V2: every older key belongs to V1 and is left alone. */
+export const LEGACY_KEYS = Object.freeze([]);
 const SEQ_PREFIX = { req: 'MBA-REQ', txn: 'MBA-TXN' };
 
 export function initialBorrower() {

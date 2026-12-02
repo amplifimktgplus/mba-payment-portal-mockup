@@ -94,7 +94,8 @@ export default async function smoke(page, t) {
   await t.click('reset-confirm-ok');
   await t.waitFor('reset-toast');
   const s = await t.state((st) => ({ role: st.role, delay: st.demo.pendingDelay, token: st.borrower.token, tick: st.seq.tick, unread: st.notifications.filter((n) => !n.read).length }));
-  t.assert(s.role === 'admin' && s.delay === 'auto' && s.token === null, `reset did not restore seed: ${JSON.stringify(s)}`);
+  // V2 (design C8): the seed's role is Agent, so Reset demo restores Agent (V1: Admin).
+  t.assert(s.role === 'agent' && s.delay === 'auto' && s.token === null, `reset did not restore seed: ${JSON.stringify(s)}`);
   t.assert(s.unread === before, `reset did not restore notifications: ${s.unread} vs ${before}`);
   t.log(`reset → ${JSON.stringify(s)}`);
 

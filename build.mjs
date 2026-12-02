@@ -1,5 +1,7 @@
 // Bundles src/ into ONE self-contained HTML file (JS as IIFE, CSS with fonts as data URIs).
-// Usage: node build.mjs [--out dist/index.html]
+// Usage: node build.mjs [--out dist/v2/index.html]
+// V2 (2026-12-03): the default output is dist/v2/index.html. dist/index.html is V1's live build and
+// is never written by this script's default.
 import * as esbuild from 'esbuild';
 import { mkdirSync, writeFileSync, statSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -12,8 +14,8 @@ if (outIdx !== -1 && !args[outIdx + 1]) {
   console.error('build: --out needs a path');
   process.exit(2);
 }
-const outFile = resolve(root, outIdx !== -1 ? args[outIdx + 1] : 'dist/index.html');
-const TITLE = 'MBA CONSULT · Payment Portal (Demo)';
+const outFile = resolve(root, outIdx !== -1 ? args[outIdx + 1] : 'dist/v2/index.html');
+const TITLE = 'MBA CONSULT · Payment Portal V2 (Demo)';
 
 const common = { bundle: true, write: false, minify: true, logLevel: 'silent', absWorkingDir: root };
 

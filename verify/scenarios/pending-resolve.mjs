@@ -47,6 +47,11 @@ async function payAsBorrower(page, t, outcome) {
 }
 
 export default async function pendingResolve(page, t) {
+  // V2: the demo opens as Agent; this walkthrough runs as Admin (step 8 checks Refund is locked for
+  // Admin), as it did in V1.
+  await page.select('[data-testid="role-switcher"]', 'admin');
+  await t.waitUntil(() => window.__MBA__.store.get().role === 'admin');
+
   // 1. Demo tools → pending delay Manual.
   await t.click('demo-tools');
   await t.click('delay-manual');

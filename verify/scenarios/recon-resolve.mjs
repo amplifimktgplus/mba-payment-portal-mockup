@@ -10,6 +10,10 @@ export default async function reconResolve(page, t) {
   const hash = () => page.evaluate(() => window.location.hash);
   const valueOf = async (testid) => (await t.textOf(`${testid}-value`)) ?? '';
 
+  // V2: the demo opens as Agent; this walkthrough starts as Admin, as it did in V1.
+  await page.select('[data-testid="role-switcher"]', 'admin');
+  await t.waitUntil(() => window.__MBA__.store.get().role === 'admin');
+
   // ---- Reconciliation summary: 8 exception types, queue rows.
   await t.click('nav-reconciliation');
   await t.waitFor('exception-summary');

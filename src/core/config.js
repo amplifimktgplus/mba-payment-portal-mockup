@@ -3,7 +3,7 @@
 
 export const BRAND = 'MBA CONSULT';
 export const LEGAL_NAME = 'M.B.A. Consulting Philippines';
-export const APP_TITLE = 'MBA CONSULT · Payment Portal (Demo)';
+export const APP_TITLE = 'MBA CONSULT · Payment Portal V2 (Demo)';
 export const BANNER_TEXT = 'DEMO — no real payments · simulated PayMongo test mode';
 export const RECEIPT_TITLE = 'Payment confirmation'; // never "Official Receipt" (D§6 B8, Q-28)
 export const QR_BASE = 'https://pay.example/t/';      // reserved demo domain (C14)

@@ -170,6 +170,7 @@ test('test_refund_reopens', () => {
   A.deliverWebhook(st, id, 'paid');
   const payment = vals(st.get().payments).find((p) => p.attemptId === id);
   const k0 = kpis(st.get()).collectedThisMonth;
+  setRole(st, 'admin'); // V2: the demo opens as Agent; this check is about Admin
   assert.equal(A.refundPayment(st, payment.id).error, 'forbidden'); // admin
   setRole(st, 'finance');
   const r = A.refundPayment(st, payment.id);
@@ -267,6 +268,7 @@ test('test_revise_keeps_token', () => {
 
 test('test_import_errors', () => {
   const st = mk();
+  setRole(st, 'admin'); // V2: the demo opens as Agent; importing is Admin's
   const n0 = vals(st.get().accounts).length;
   const r = A.importSample(st, 'pf_tdb', 'errors');
   assert.equal(r.ok, true);

@@ -28,7 +28,7 @@ test('test_shape', () => {
     assert.ok(!Array.isArray(S[k]), `${k} is a map`);
   }
   assert.equal(S.version, 1);
-  assert.equal(S.role, 'admin');
+  assert.equal(S.role, 'agent'); // V2 (design C8): the demo opens as Agent; V1 opened as Admin
   assert.equal(S.view, 'mba');
   assert.deepEqual(S.lastRoute, { borrower: '#/b', mba: '#/m/dashboard' });
   assert.deepEqual(S.borrower, { token: null, ref: null, verified: false, verifiedAt: null, otp: null, screenOverride: null, error: null, attemptId: null });

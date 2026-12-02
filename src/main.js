@@ -30,7 +30,6 @@ import * as reports from './mba/reports.js';
 import * as remittances from './mba/remittances.js';
 import * as settings from './mba/settings.js';
 import { renderBorrower } from './borrower/borrower.js';
-import { initAmbient } from './ui/ambient.js';
 import { playSplash } from './ui/splash.js';
 import { getLook, applyLook } from './ui/look.js';
 
@@ -91,10 +90,8 @@ function boot() {
 
   // Handy for e2e scenarios and live debugging in the meeting.
   globalThis.__MBA__ = { store, router, ctx };
-  applyLook(getLook()); // Midnight (default) or Classic, before the first paint
-  window.addEventListener('mba-look', () => ctx.rerender());
+  applyLook(getLook()); // Graphite, V2's only look, before the first paint
   mountShell(ctx, root);
-  initAmbient(); // pointer-reactive light (theme-glass.css)
   playSplash(); // intro, once per session
 }
 

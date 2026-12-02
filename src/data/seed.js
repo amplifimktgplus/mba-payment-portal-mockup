@@ -66,7 +66,7 @@ const expiryFor = (dueDate) => ts(addDays(dueDate, POLICIES.requestGraceDays), 2
 function emptyState() {
   return {
     version: 1,
-    role: 'admin',
+    role: 'agent', // V2 (design C8): the demo opens as Agent, the typical first-time user (V1: admin)
     view: 'mba',
     lastRoute: { borrower: '#/b', mba: '#/m/dashboard' },
     demo: { pendingDelay: 'auto' },

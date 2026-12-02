@@ -22,6 +22,10 @@ export default async function polish(page, t) {
     t.assert(!(await page.evaluate(() => document.documentElement.classList.contains('has-modal'))), `${label}: html.has-modal left behind`);
   };
   await t.waitFor('page-title');
+  // V2: the demo opens as Agent; this walkthrough creates an active plan and revises one, which
+  // takes Admin (or Supervisor), so it switches to Admin as V1's default was.
+  await page.select('[data-testid="role-switcher"]', 'admin');
+  await t.waitUntil(() => window.__MBA__.store.get().role === 'admin');
 
   // ------------------------------------------------------------------ P3 reports: aging split
   await t.goto('#/m/reports');

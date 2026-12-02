@@ -1,7 +1,9 @@
 // End-to-end runner (plan Task 4). Drives the built single-file page in the system Chrome.
 //
-//   node verify/e2e.mjs [--file dist/index.html] [--only <scenario>[,<scenario>]] [--headful]
+//   node verify/e2e.mjs [--file dist/v2/index.html] [--only <scenario>[,<scenario>]] [--headful]
 //
+// V2 (2026-12-03): the default file is V2's build (dist/v2/index.html) and screenshots go to
+// verify/shots-v2/, so V1's build and V1's local evidence in verify/shots/ are left alone.
 // - Scenarios are loaded automatically from verify/scenarios/*.mjs. Each exports
 //   `default async function (page, helpers)`; the scenario name is the file name.
 // - Every scenario gets a FRESH incognito browser context (own localStorage) at 1440×900,
@@ -22,16 +24,16 @@ const argOf = (name) => {
   const i = args.indexOf(name);
   return i === -1 ? null : args[i + 1] ?? null;
 };
-const FILE = resolve(root, argOf('--file') || 'dist/index.html');
+const FILE = resolve(root, argOf('--file') || 'dist/v2/index.html');
 const ONLY = (argOf('--only') || '').split(',').map((s) => s.trim()).filter(Boolean);
 const HEADFUL = args.includes('--headful');
 const CHROME = process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const SCEN_DIR = join(root, 'verify', 'scenarios');
-const SHOTS = join(root, 'verify', 'shots');
+const SHOTS = join(root, 'verify', 'shots-v2');
 const ALLOWED_SCHEMES = ['file:', 'data:', 'blob:', 'about:', 'chrome-extension:', 'devtools:'];
 
 if (!existsSync(FILE)) {
-  console.error(`e2e: ${FILE} does not exist — run: node build.mjs --out ${argOf('--file') || 'dist/index.html'}`);
+  console.error(`e2e: ${FILE} does not exist — run: node build.mjs --out ${argOf('--file') || 'dist/v2/index.html'}`);
   process.exit(2);
 }
 mkdirSync(SHOTS, { recursive: true });
@@ -113,7 +115,7 @@ function makeHelpers(page, log, name) {
     async state(fnSrc) {
       return page.evaluate(`(${fnSrc.toString()})(window.__MBA__.store.get())`);
     },
-    /** Full-page or viewport screenshot to verify/shots/<name>.png. */
+    /** Full-page or viewport screenshot to verify/shots-v2/<name>.png. */
     async screenshot(shotName, { fullPage = false } = {}) {
       const path = join(SHOTS, `${shotName}.png`);
       await settle();

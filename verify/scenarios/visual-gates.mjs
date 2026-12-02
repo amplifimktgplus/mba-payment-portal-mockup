@@ -133,6 +133,7 @@ export default async function visualGates(page, t) {
   await t.waitFor('page-title');
   await gate('mba', 'txn-detail');
 
-  writeFileSync(join(ROOT, 'verify', 'shots', 'cvv-results.json'), JSON.stringify(results, null, 2));
+  // V2: with the screenshots (verify/e2e.mjs), so V1's local verify/shots/ evidence is left alone.
+  writeFileSync(join(ROOT, 'verify', 'shots-v2', 'cvv-results.json'), JSON.stringify(results, null, 2));
   t.assert(failures.length === 0, `client-visual-verify hard gates failed:\n  ${failures.join('\n  ')}`);
 }
