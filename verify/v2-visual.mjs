@@ -58,6 +58,8 @@ const MBA = [
   { id: 'portfolios-import', hash: '#/m/portfolios/pf_sbq3/import', role: 'admin' },
   { id: 'accounts', hash: '#/m/accounts' },
   { id: 'accounts-detail', hash: '#/m/accounts/ac_juan' },
+  // Task 8 (design §7.4): the borrower page with More actions open (V1's actions; locked ones say who can).
+  { id: 'accounts-detail-more', hash: '#/m/accounts/ac_juan', setup: () => window.__V2V__.click('[data-testid="more-actions"]') },
   { id: 'arrangements', hash: '#/m/arrangements' },
   { id: 'arrangements-new', hash: '#/m/arrangements/new' },
   { id: 'arrangements-detail', hash: '#/m/arrangements/ar_juan' },

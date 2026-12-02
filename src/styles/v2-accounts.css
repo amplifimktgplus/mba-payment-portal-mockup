@@ -1,0 +1,55 @@
+/* v2-accounts.css — the borrower page (V2, design §7.4; plan Task 8): the header's More actions (a
+   button and the list of V1's actions it opens) and "Other loans for this person (n)".
+   Colours: the Graphite custom properties only (theme-graphite.css); no colour literals here. */
+
+/* ---- More actions --------------------------------------------------------------------------- */
+.page-account .page-actions { position: relative; align-items: center; }
+.acc-more { position: relative; }
+.acc-more-chevron { transition: transform var(--dur) var(--ease); }
+.acc-more-toggle[aria-expanded="true"] .acc-more-chevron { transform: rotate(180deg); }
+.acc-more-panel {
+  position: absolute; right: 0; top: calc(100% + 8px); z-index: 760;
+  width: min(320px, calc(100vw - 32px)); padding: 6px;
+  background: var(--gr-card); border: 1px solid var(--gr-line); border-radius: var(--gr-radius-card);
+  box-shadow: var(--gr-shadow-pop);
+}
+.acc-more-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+/* Each item is V1's button: full width, left-aligned, and allowed to wrap (a locked item also says
+   who can, e.g. "Requires Supervisor"). */
+.acc-more-list .btn {
+  width: 100%; justify-content: flex-start; flex-wrap: wrap; gap: 4px 10px;
+  min-height: 44px; padding: 8px 12px; border-radius: 10px;
+  text-align: left; white-space: normal;
+}
+.acc-more-list .btn .icon { color: var(--gr-accent); }
+.acc-more-list .btn.is-locked .icon { color: var(--gr-muted); }
+.acc-more-list .btn-hint { margin-left: auto; }
+
+/* ---- Other loans for this person ------------------------------------------------------------ */
+.acc-others .card-body { display: flex; flex-direction: column; gap: 12px; }
+.acc-others-note { margin: 0; font-size: 14px; color: var(--gr-muted); }
+.acc-others-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.acc-other {
+  display: flex; align-items: center; gap: 8px 16px; min-height: 56px; padding: 10px 14px;
+  border: 1px solid var(--gr-line); border-radius: 14px;
+  color: var(--gr-text); text-decoration: none;
+  transition: background-color var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease);
+}
+.acc-other:hover { background: var(--gr-menu-hover); border-color: var(--gr-outline); color: var(--gr-text); }
+.acc-other-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.acc-other-name { font-size: 15px; color: var(--gr-text); overflow-wrap: anywhere; }
+.acc-other-ref { font-size: 14px; color: var(--gr-muted); }
+.acc-other-side { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px 12px; }
+.acc-other-due { font-size: 14px; font-weight: 600; color: var(--gr-text); white-space: nowrap; }
+.acc-other-go { flex: none; color: var(--gr-muted); }
+
+/* ---- narrow pages --------------------------------------------------------------------------- */
+@media (max-width: 600px) {
+  /* The header's buttons wrap under the title: the list spans the actions row instead of hanging
+     off the More actions button (which may sit at the left edge). */
+  .acc-more { position: static; }
+  .acc-more-panel { left: 0; right: 0; width: auto; }
+  .acc-other { flex-wrap: wrap; }
+  .acc-other-side { flex: 1 1 100%; justify-content: flex-start; }
+  .acc-other-go { display: none; }
+}

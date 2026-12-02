@@ -1,6 +1,7 @@
 // polish (pre-demo review fixes P1–P6):
 //   P1 prefilled money inputs select their whole value on click, so typing replaces it;
-//   P2 "Send payment link" is disabled (with a reason) when there is nothing to collect;
+//   P2 "Send payment link" is disabled (with a reason) when there is nothing to collect (V2 Task 8:
+//      the borrower page's one main action, "Send payment QR", keeps the rule);
 //   P3 the Overdue aging report states its split, and it reconciles with the Overdue KPI;
 //   P4 Mark's Demo tools shortcut lands on B0 with his reference prefilled (still private);
 //   P5 arrangement ids are shown as MBA-ARR-xxxxx (routes keep the raw id);
@@ -52,8 +53,8 @@ export default async function polish(page, t) {
   // ------------------------------------------------------------------ P2 send link: disabled states
   const sendBtn = async (accountId) => {
     await t.goto(`#/m/accounts/${accountId}`);
-    await t.waitFor('send-link');
-    return page.$eval('[data-testid="send-link"]', (b) => ({ disabled: b.disabled, title: b.getAttribute('title') }));
+    await t.waitFor('send-qr');
+    return page.$eval('[data-testid="send-qr"]', (b) => ({ disabled: b.disabled, title: b.getAttribute('title') }));
   };
   const ben = await sendBtn('ac_ben');
   t.assert(ben.disabled && ben.title === 'Payment plan defaulted: agree a new payment plan first', `Ben: ${JSON.stringify(ben)}`);
@@ -79,7 +80,10 @@ export default async function polish(page, t) {
   t.assert((await t.state((s) => s.accounts.ac_ana.status)) === 'settled', 'Ana should be settled after her final payment');
   const ana = await sendBtn('ac_ana');
   t.assert(ana.disabled && ana.title === 'Nothing to collect: the payment plan is complete', `Ana settled: ${JSON.stringify(ana)}`);
-  t.assert(await page.$eval('[data-testid="revoke-link"]', (b) => !b.disabled), 'Revoke link is unchanged (Ana still has an active link)');
+  await t.click('more-actions'); // V2 Task 8: Revoke link is under More actions
+  t.assert(await page.$eval('[data-testid="action-revoke-link"]', (b) => !b.disabled), 'Revoke link is unchanged (Ana still has an active link)');
+  await page.keyboard.press('Escape');
+  await t.settle();
   await t.screenshot('polish-account-ana-settled-1440');
   t.log(`P2 disabled: ac_ben ("${ben.title}"), ${settledId} + ac_ana settled ("${ana.title}"); enabled: mark, juan, maria`);
 
@@ -172,19 +176,22 @@ export default async function polish(page, t) {
   t.log(`P5 sweep clean: ${sweep.length} routes, 6 account tabs, notifications`);
 
   // ------------------------------------------------------------------ P6 browser Back closes a modal
+  // V2 Task 8: V1's send-link dialog became the guided task (a page, not a dialog); the borrower
+  // page's dialogs (here V1's hold dialog, from More actions) still close on Back.
   await t.goto('#/m/accounts/ac_juan');
-  await t.click('send-link');
-  await t.waitFor('send-link-modal');
+  await t.click('more-actions');
+  await t.click('action-hold');
+  await t.waitFor('hold-modal');
   await page.evaluate(() => window.history.back());
   await t.waitUntil(() => window.location.hash !== '#/m/accounts/ac_juan');
-  await modalGone('send-link-modal', 'P6 Back');
+  await modalGone('hold-modal', 'P6 Back');
   // The payout modal also closes itself on hashchange: no double-close error (console errors fail).
   await t.goto('#/m/reconciliation?tab=payouts');
   await t.click('[data-testid^="payout-row-"] td:first-child');
   await t.waitFor('payout-modal');
   await t.goto('#/m/dashboard');
   await modalGone('payout-modal', 'P6 payout modal');
-  t.log('P6 revise modal (hash), send-link modal (Back), payout modal (hash) all closed');
+  t.log('P6 revise modal (hash), hold modal (Back), payout modal (hash) all closed');
 
   // ------------------------------------------------------------------ P4 Mark → B0 with reference
   await openHero(t, 'mark');

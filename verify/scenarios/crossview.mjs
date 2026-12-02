@@ -1,6 +1,8 @@
 // crossView (plan Task 6, D§8 cross-view proof sequence) — THE demo.
 //   1. MBA view → Accounts → Juan D. → Send payment link (Email) → preview (no creditor, no amount,
 //      real QR to pay.example) → Send → Open as borrower.
+//      V2 Task 8 (design §7.4): the borrower page's Send payment QR opens the guided task (preview
+//      at step 3, Send at step 4, Sent at step 5), and Open as borrower is under More actions.
 //   2. Borrower view: Continue → OTP from the demo SMS toast → arrangement → Pay now → simulated
 //      checkout, Success → Checking… → Payment confirmation (B8).
 //   3. Toggle back to MBA: Juan's installment 3 is Paid, "Collected this month" went up by exactly
@@ -86,9 +88,9 @@ export default async function crossView(page, t) {
   t.assert((await t.textOf('page-title')) === 'Juan D.', `account title: ${await t.textOf('page-title')}`);
   t.assert((await t.textOf('acc-mobile')).includes('••••7310'), 'masked mobile missing in header');
 
-  await t.click('send-link');
-  await t.waitFor('send-link-modal');
-  await t.click('channel-email');
+  await t.click('send-qr');
+  await t.waitUntil((id) => window.location.hash === `#/m/task/send-qr?account=${id}`, { arg: JUAN.id });
+  await t.click('task-channel-email');
   await t.waitFor('link-preview');
   const preview = await t.textOf('link-preview');
   for (const bad of ['Sample Bank', '₱', 'MBA-REF', '2,500']) t.assert(!preview.includes(bad), `email preview leaks "${bad}" (C11)`);
@@ -98,26 +100,29 @@ export default async function crossView(page, t) {
   await shot(page, t, 'accounts-sendlink-preview-1440');
 
   // SMS preview: link only.
-  await t.click('channel-sms');
+  await t.click('task-channel-sms');
   const sms = await t.textOf('link-preview');
   t.assert(sms.includes(`https://pay.example/t/${JUAN.token}`) && !sms.includes('₱') && !sms.includes('Sample Bank'), `SMS preview: ${sms}`);
-  t.assert(!(await t.exists('[data-testid="send-link-modal"] [data-testid="link-qr"]')), 'SMS preview should have no QR');
-  await t.click('channel-email');
+  t.assert(!(await t.exists('[data-testid="task-send-qr"] [data-testid="link-qr"]')), 'SMS preview should have no QR');
+  await t.click('task-channel-email');
 
-  await t.click('send-link-confirm');
-  await t.waitFor('send-link-success');
+  await t.click('task-next');
+  await t.click('task-send');
+  await t.waitFor('task-sent');
   const sent = await t.state((s) => {
     const r = s.requests['MBA-REQ-000655'];
     return { status: r.status, deliveries: r.deliveries.map((d) => d.channel) };
   });
   t.assert(sent.status === 'sent' && sent.deliveries.join() === 'email', `after send: ${JSON.stringify(sent)}`);
-  t.assert((await t.textOf('sent-url')) === `https://pay.example/t/${JUAN.token}`, 'sent link URL');
+  t.assert((await t.textOf('task-sent-url')) === `https://pay.example/t/${JUAN.token}`, 'sent link URL');
   await shot(page, t, 'accounts-sendlink-sent-1440');
 
-  await t.click('open-as-borrower');
+  await t.goto(`#/m/accounts/${JUAN.id}`);
+  await t.click('more-actions');
+  await t.click('action-open-as-borrower');
   await t.waitUntil((tok) => window.location.hash === `#/b/t/${tok}`, { arg: JUAN.token });
   await screenIs(t, 'B1');
-  t.assert(!(await t.exists('send-link-modal')), 'modal should close when opening as borrower');
+  t.assert(!(await t.exists('.modal-backdrop')) && !(await t.exists('more-actions-menu')), 'nothing should stay open over the borrower view');
   const opened = await t.state((s) => s.requests['MBA-REQ-000655'].status);
   t.assert(opened === 'opened', `opening the link should mark the request opened, got ${opened}`);
 
@@ -178,14 +183,14 @@ export default async function crossView(page, t) {
   t.assert(posted.payments === before.payments + 1, `payments ${before.payments} → ${posted.payments} (must post exactly once)`);
 
   // Double-send guard (Review Focus 1): a second email right away is refused by the cooldown.
-  await t.click('send-link');
-  await t.waitFor('send-link-modal');
-  await t.click('channel-email');
-  await t.click('send-link-confirm');
-  await t.waitFor('send-link-error');
+  await t.click('send-qr');
+  await t.click('task-channel-email');
+  await t.click('task-next');
+  await t.click('task-send');
+  await t.waitFor('task-send-error');
   const deliveries = await t.state((s) => Object.values(s.requests).filter((r) => r.accountId === 'ac_juan').reduce((n, r) => n + r.deliveries.filter((d) => d.channel === 'email').length, 0));
   t.assert(deliveries === 1, `cooldown should block a duplicate email, have ${deliveries}`);
-  await t.click('send-link-cancel');
+  await t.click('task-cancel');
 
   await openDashboard(page, t);
   await t.waitFor('kpi-collected-value');

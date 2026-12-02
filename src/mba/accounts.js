@@ -2,15 +2,18 @@
 // workspace. Header, six tabs (Overview, Contact attempts, Arrangement, Payment requests,
 // Transactions, Audit) and the account actions. V2 Task 6 (design C6): the view says Borrowers,
 // Payment plan(s) and Payments; routes, testids and ids keep V1's names, and the message the
-// borrower receives keeps V1's wording. Send payment link (D§7.4, C11, C14): channel →
-// preview (no creditor, no amount) with a real QR → send → "Open as borrower".
+// borrower receives keeps V1's wording.
+// V2 Task 8 (design §7.4), the borrower page: one main action in the header, Send payment QR (the
+// guided task, src/mba/tasks/sendQr.js, which shows messagePreview below: no creditor, no amount,
+// a real QR); everything else under More actions, each running V1's own handler or dialog; and
+// "Other loans for this person (n)".
 // Every change goes through a core action (permission re-checked there); results show as toasts.
 import { renderMbaLayout } from './layout.js';
 import { homeFilter, filterChip, listCount, listFilterRow } from './home.js';
 import {
   h, btn, permBtn, card, table, filterBar, pageHeader, chip, tag, qtag, emptyState, toast, memo, icon,
   tabs, dl, progress, notice, field, input, select, textarea, modal, confirmDialog, closeAllModals,
-  timeline, qrSvg, segmented, formatPHP, fmtDate, fmtDateTime, humanize, borrowerName,
+  timeline, qrSvg, formatPHP, fmtDate, fmtDateTime, humanize, borrowerName,
   maskMobile, maskEmail, maskTail, statusLabel,
 } from '../ui/kit.js';
 import { ROLE_LABELS } from '../core/permissions.js';
@@ -25,6 +28,7 @@ const HOME_FILTERS = Object.freeze({ followups: followUpAccounts, escalated: esc
 export function register(router, ctx) {
   router.on('/m/accounts', (params, query) => renderMbaLayout(ctx, renderList(ctx, query || {}), 'accounts'));
   router.on('/m/accounts/:id', (params) => renderMbaLayout(ctx, renderDetail(ctx, params.id), 'accounts'));
+  installMoreActionsListeners();
 }
 
 /** Account statuses in V3 §16 lifecycle order. */
@@ -177,9 +181,15 @@ function renderDetail(ctx, id) {
       h('span', { class: 'acc-meta' }, icon('user', { size: 16 }), agentName(state, acc.assigneeId)),
       acc.status === 'on_hold' && acc.holdUntil ? h('span', { class: 'acc-meta' }, icon('clock', { size: 16 }), `Review ${fmtDate(acc.holdUntil)}`) : null,
     ],
+    // V2 Task 8 (design §7.4): one main action, Send payment QR, which opens the guided task (step 3
+    // when the plan can be sent, else step 2); everything else is under More actions. V1's reasons
+    // for "nothing to send" and its permission rule stay on the button.
     actions: [
-      permBtn(ctx, 'request.revoke', 'Revoke link', { variant: 'secondary', icon: 'lock', testid: 'revoke-link', disabled: !tok, title: tok ? null : 'There is no active link to revoke', onClick: () => openRevoke(ctx, acc) }),
-      permBtn(ctx, 'request.send', 'Send payment link', { variant: 'primary', icon: 'mail', testid: 'send-link', disabled: !!noLinkReason, title: noLinkReason, onClick: () => openSendLink(ctx, id) }),
+      permBtn(ctx, 'request.send', 'Send payment QR', {
+        variant: 'primary', icon: 'qr', testid: 'send-qr', disabled: !!noLinkReason, title: noLinkReason,
+        onClick: () => ctx.router.go(`#/m/task/send-qr?account=${encodeURIComponent(id)}`),
+      }),
+      moreActions(ctx, acc, tok),
     ],
   });
 
@@ -210,14 +220,6 @@ function renderDetail(ctx, id) {
         }) : null,
         balBlock('Current balance', bal.current, 'bal-current', true))),
   });
-
-  const actionsBar = h('div', { class: 'acc-actions', testid: 'account-actions', attrs: { role: 'group', 'aria-label': 'Borrower actions' } },
-    h('span', { class: 'acc-actions-label' }, 'Borrower actions'),
-    permBtn(ctx, 'account.assign', acc.assigneeId ? 'Reassign' : 'Assign', { variant: 'ghost', size: 'sm', icon: 'user', testid: 'act-assign', onClick: () => openAssign(ctx, acc) }),
-    permBtn(ctx, 'account.hold', 'Hold', { variant: 'ghost', size: 'sm', icon: 'clock', testid: 'act-hold', onClick: () => openHold(ctx, acc) }),
-    permBtn(ctx, 'account.escalate', 'Escalate', { variant: 'ghost', size: 'sm', icon: 'arrowRight', testid: 'act-escalate', disabled: acc.status === 'escalated', onClick: () => openEscalate(ctx, acc) }),
-    permBtn(ctx, 'contact.log', 'Mark dispute', { variant: 'ghost', size: 'sm', icon: 'alert', testid: 'act-dispute', disabled: acc.status === 'disputed', onClick: () => openDispute(ctx, acc) }),
-    btn('Record offline payment', { variant: 'ghost', size: 'sm', icon: 'file', testid: 'act-offline', onClick: () => openOffline(ctx, acc) }));
 
   const counts = {
     contacts: Object.values(state.contactAttempts).filter((c) => c.accountId === id).length,
@@ -251,7 +253,7 @@ function renderDetail(ctx, id) {
 
   const disputedNote = acc.status === 'disputed' ? notice('Collection contact and reminders are paused while the debt is under review (V3 §6). The borrower can still view their link and sees an “under review” notice.', { tone: 'danger', title: 'Disputed', testid: 'disputed-notice' }) : null;
   return h('div', { class: 'page page-account', testid: 'account-detail', dataset: { account: id } },
-    header, disputedNote, summary, actionsBar,
+    header, disputedNote, summary, renderOtherLoans(ctx, state, acc),
     h('div', { class: 'acc-tabs' }, tabBar,
       h('div', { class: 'acc-panel', testid: `panel-${tab}`, attrs: { role: 'tabpanel' } }, (panels[tab] || panels.overview)())));
 }
@@ -261,6 +263,119 @@ function balBlock(label, value, testid, strong = false, { minus = false, plus = 
     h('span', { class: 'acc-bal-label' }, label, qid ? qtag(qid) : null),
     h('span', { class: 'acc-bal-value num' }, minus ? `\u2212${formatPHP(value)}` : plus ? `+${formatPHP(value)}` : formatPHP(value)),
     sub ? h('span', { class: 'acc-bal-sub' }, sub) : null);
+}
+
+// ---------------------------------------------------------------------------------------------
+// V2 Task 8 (design §7.4): Other loans for this person, and More actions
+
+/**
+ * "Other loans for this person (n)": the person's other accounts (design C5: same mobile, same first
+ * name and last initial), each with its creditor, plan status and amount due, linking to its page.
+ * Nothing when the person has one loan.
+ */
+function renderOtherLoans(ctx, state, acc) {
+  const others = ctx.selectors.personAccounts(state, acc.id).filter((a) => a.id !== acc.id);
+  if (!others.length) return null;
+  const row = (o) => {
+    const arr = ctx.selectors.currentArrangement(state, o.id);
+    const p = arr ? ctx.selectors.arrangementProgress(state, arr.id) : null;
+    const live = arr && ['active', 'partially_paid'].includes(arr.status);
+    const due = live && p?.next ? `${formatPHP(p.next.amount)} due ${fmtDate(p.next.dueDate)}` : arr?.status === 'completed' ? 'Paid in full' : 'Nothing due now';
+    return h('li', {},
+      h('a', { href: `#/m/accounts/${o.id}`, class: 'acc-other', testid: `other-loan-${o.id}` },
+        h('span', { class: 'acc-other-main' },
+          h('strong', { class: 'acc-other-name' }, state.creditors[o.creditorId]?.name ?? '—'),
+          h('span', { class: 'acc-other-ref num' }, o.ref)),
+        h('span', { class: 'acc-other-side' },
+          arr ? chip(arr.status, { size: 'sm' }) : chip('none', { label: 'No payment plan', tone: 'neutral', size: 'sm' }),
+          h('span', { class: 'acc-other-due num' }, due)),
+        icon('chevronRight', { size: 18, cls: 'acc-other-go' })));
+  };
+  return card({
+    title: `Other loans for this person (${others.length})`,
+    testid: 'other-loans',
+    cls: 'acc-others',
+    body: [
+      h('p', { class: 'acc-others-note' }, 'Same mobile number and name. Each loan has its own creditor, payment plan and link.'),
+      h('ul', { class: 'acc-others-list' }, others.map(row)),
+    ],
+  });
+}
+
+/** Opens the loan's link in the Borrower view as a fresh visit (V1's "Open as borrower"). */
+function openAsBorrower(ctx, token) {
+  closeAllModals();
+  ctx.actions.exitBorrower(ctx.store);
+  ctx.router.go(`#/b/t/${token}`);
+}
+
+/** The open More actions menu's close(), while one is on screen (one borrower page at a time). */
+let closeOpenMenu = null;
+
+/**
+ * More actions (design §7.4): V1's header and action-bar buttons, moved here so nothing is lost.
+ * Each runs V1's own handler or dialog unchanged, and keeps V1's permission rule (shown disabled,
+ * with the reason). A disclosure: the button toggles a list of buttons right after it.
+ * Opening and closing change the DOM in place (no re-render), so a dialog opened from the menu
+ * returns focus to the More actions button when it closes.
+ */
+function moreActions(ctx, acc, tok) {
+  const ui = memo('accounts.more', () => ({ open: false, for: null }));
+  if (ui.for !== acc.id || ctx.entering) Object.assign(ui, { open: false, for: acc.id }); // a borrower page opens with it closed
+  const wrap = h('div', { class: 'acc-more' });
+  let panel = null;
+  const toggle = h('button', {
+    type: 'button', class: 'btn btn-secondary btn-md acc-more-toggle', testid: 'more-actions',
+    attrs: { 'aria-expanded': 'false' },
+  }, h('span', { class: 'btn-label' }, 'More actions'), icon('chevronDown', { size: 18, cls: 'acc-more-chevron' }));
+
+  const close = ({ focus = false } = {}) => {
+    ui.open = false;
+    toggle.setAttribute('aria-expanded', 'false');
+    toggle.removeAttribute('aria-controls'); // the list exists only while open
+    if (panel) panel.remove();
+    panel = null;
+    if (closeOpenMenu === close) closeOpenMenu = null;
+    if (focus) toggle.focus();
+  };
+  /** A menu item: close the menu (focus back on its button), then run V1's handler. */
+  const choose = (fn) => () => { close({ focus: true }); fn(); };
+  const items = [
+    permBtn(ctx, 'account.assign', acc.assigneeId ? 'Reassign' : 'Assign', { variant: 'ghost', icon: 'user', testid: 'action-reassign', onClick: choose(() => openAssign(ctx, acc)) }),
+    permBtn(ctx, 'account.hold', 'Put on hold', { variant: 'ghost', icon: 'clock', testid: 'action-hold', onClick: choose(() => openHold(ctx, acc)) }),
+    permBtn(ctx, 'account.escalate', 'Escalate', { variant: 'ghost', icon: 'arrowRight', testid: 'action-escalate', disabled: acc.status === 'escalated', title: acc.status === 'escalated' ? 'Already escalated' : null, onClick: choose(() => openEscalate(ctx, acc)) }),
+    permBtn(ctx, 'contact.log', 'Mark disputed', { variant: 'ghost', icon: 'alert', testid: 'action-dispute', disabled: acc.status === 'disputed', title: acc.status === 'disputed' ? 'Already disputed' : null, onClick: choose(() => openDispute(ctx, acc)) }),
+    btn('Record offline payment', { variant: 'ghost', icon: 'file', testid: 'action-offline-payment', onClick: choose(() => openOffline(ctx, acc)) }),
+    permBtn(ctx, 'request.revoke', 'Revoke link', { variant: 'ghost', icon: 'lock', testid: 'action-revoke-link', disabled: !tok, title: tok ? null : 'There is no active link to revoke', onClick: choose(() => openRevoke(ctx, acc)) }),
+    btn('Open as borrower', { variant: 'ghost', icon: 'phoneDevice', testid: 'action-open-as-borrower', disabled: !tok, title: tok ? null : 'There is no active link to open', onClick: () => { close(); openAsBorrower(ctx, tok.token); } }),
+  ];
+  const open = () => {
+    if (closeOpenMenu && closeOpenMenu !== close) closeOpenMenu();
+    ui.open = true;
+    toggle.setAttribute('aria-expanded', 'true');
+    toggle.setAttribute('aria-controls', 'acc-more-panel');
+    panel = h('div', { class: 'acc-more-panel', id: 'acc-more-panel', testid: 'more-actions-menu', on: { click: (e) => e.stopPropagation() } },
+      h('ul', { class: 'acc-more-list', attrs: { 'aria-label': 'More actions' } }, items.map((b) => h('li', {}, b))));
+    wrap.appendChild(panel);
+    closeOpenMenu = close;
+  };
+  toggle.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (ui.open) close();
+    else open();
+  });
+  wrap.appendChild(toggle);
+  if (ui.open) open();
+  return wrap;
+}
+
+/** Outside click and Escape close More actions (installed once, by register()). */
+function installMoreActionsListeners() {
+  document.addEventListener('click', () => { if (closeOpenMenu) closeOpenMenu(); });
+  document.addEventListener('keydown', (e) => {
+    // A dialog handles its own Escape (and stops it); this one is for the menu alone.
+    if (e.key === 'Escape' && closeOpenMenu && !document.querySelector('.modal-backdrop')) closeOpenMenu({ focus: true });
+  });
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -651,8 +766,10 @@ function openOffline(ctx, acc) {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Send payment link (D§7.4): channel → preview (C11: no creditor, no amount; real QR, C14) →
-// send → confirmation with "Open as borrower".
+// The payment link message (D§7.4; C11: no creditor, no amount; real QR, C14). V2 Task 8 (design
+// §7.4): sending moved from V1's Send payment link dialog to the guided task (#/m/task/send-qr,
+// src/mba/tasks/sendQr.js), which shows this same preview, offers the same channels and calls the
+// same sendPaymentLink; "Open as borrower" is under More actions.
 
 /**
  * What the borrower will receive. Pure content; no creditor name and no amount (C11, V3 §17).
@@ -687,103 +804,4 @@ export function messagePreview(ctx, acc, channel, url) {
             h('span', { class: 'lp-url', testid: 'preview-url' }, url))),
         h('p', { class: 'lp-help' }, `Questions? We’re here to help: ${SUPPORT.phone} · ${SUPPORT.email}`))),
     h('p', { class: 'lp-note' }, 'No creditor name or amount appears before the borrower verifies with the code (V3 §9.2).'));
-}
-
-function openSendLink(ctx, accountId) {
-  const s0 = ctx.store.get();
-  const acc = s0.accounts[accountId];
-  if (!acc) return;
-  const ui = { channel: acc.borrower.email ? 'email' : 'sms', sent: null, error: null };
-
-  const m = modal({ title: 'Send payment link', eyebrow: borrowerName(acc), testid: 'send-link-modal', size: 'lg' });
-
-  function blocker(state) {
-    const a = state.accounts[accountId];
-    const arr = ctx.selectors.currentArrangement(state, accountId);
-    if (['disputed', 'on_hold'].includes(a.status)) return 'Collection contact is paused while this borrower’s debt is disputed or on hold.';
-    if (!arr || !['active', 'partially_paid'].includes(arr.status)) return 'This borrower has no active payment plan. Set one up or approve it first.';
-    if (!ctx.selectors.arrangementProgress(state, arr.id).next) return 'Nothing is due on this payment plan.';
-    return null;
-  }
-
-  function draw() {
-    const state = ctx.store.get();
-    const a = state.accounts[accountId];
-    if (ui.sent) {
-      const r = ui.sent;
-      m.setBody([
-        h('div', { class: 'lp-done', testid: 'send-link-success' },
-          h('span', { class: 'lp-done-icon' }, icon('check', { size: 22 })),
-          h('div', {},
-            h('strong', { class: 'lp-done-title' }, `Link sent by ${r.channel === 'sms' ? 'SMS' : 'email'} to ${r.to}`),
-            h('p', {}, 'Added to the delivery log of ', h('a', { href: `#/m/requests/${r.requestId}`, class: 'num', on: { click: () => m.close() } }, r.requestId), '. The same link always shows the payment plan’s current amount due.'))),
-        h('div', { class: 'lp-done-link' },
-          qrSvg(r.url, 112, { testid: 'sent-qr' }),
-          h('div', { class: 'lp-done-url' }, h('span', { class: 'lp-k' }, 'Payment plan link'), h('span', { class: 'lp-url num', testid: 'sent-url' }, r.url),
-            h('span', { class: 'lp-note' }, 'pay.example is a reserved demo address: scanning it can never reach a live site.'))),
-        notice('See what the borrower sees: the link opens in the Borrower view as a fresh visit.', { tone: 'info', title: 'Try it' }),
-      ]);
-      m.setActions([
-        btn('Done', { variant: 'ghost', testid: 'send-link-done', onClick: () => m.close() }),
-        btn('Open as borrower', {
-          variant: 'primary', icon: 'phoneDevice', testid: 'open-as-borrower',
-          onClick: () => {
-            closeAllModals();
-            ctx.actions.exitBorrower(ctx.store);
-            ctx.router.go(`#/b/t/${r.token}`);
-          },
-        }),
-      ]);
-      return;
-    }
-
-    const tok = activeToken(state, accountId);
-    const url = tok ? ctx.config.QR_BASE + tok.token : null;
-    const block = blocker(state);
-    const chan = segmented({
-      label: 'Channel',
-      value: ui.channel,
-      testid: 'link-channel',
-      items: [
-        { value: 'email', label: 'Email + QR', icon: 'mail', testid: 'channel-email' },
-        { value: 'sms', label: 'SMS', icon: 'phone', testid: 'channel-sms' },
-      ],
-      onChange: (v) => { ui.channel = v; ui.error = null; draw(); },
-    });
-    const noEmail = ui.channel === 'email' && !a.borrower.email;
-    m.setBody([
-      h('div', { class: 'lp-step' },
-        h('span', { class: 'lp-step-n' }, '1'), h('span', { class: 'lp-step-t' }, 'Choose the channel'), chan),
-      h('div', { class: 'lp-step' }, h('span', { class: 'lp-step-n' }, '2'), h('span', { class: 'lp-step-t' }, 'Preview')),
-      noEmail ? notice('No email address on file. Send by SMS instead.', { tone: 'warn' }) : messagePreview(ctx, a, ui.channel, url || `${ctx.config.QR_BASE}…`),
-      block ? notice(block, { tone: 'warn', title: 'Can’t send yet', testid: 'send-link-blocked' }) : null,
-      ui.error ? notice(ui.error, { tone: 'danger', title: 'Not sent', testid: 'send-link-error' }) : null,
-      h('p', { class: 'lp-foot' }, `Resends are limited to one per channel every ${ctx.config.POLICIES.resendCooldownMin} minutes and ${ctx.config.POLICIES.resendMaxPerDay} per day `, qtag('Q-12'), '.'),
-    ]);
-    m.setActions([
-      btn('Cancel', { variant: 'ghost', testid: 'send-link-cancel', onClick: () => m.close() }),
-      permBtn(ctx, 'request.send', ui.channel === 'sms' ? 'Send SMS' : 'Send email', {
-        variant: 'primary', icon: 'arrowRight', testid: 'send-link-confirm',
-        disabled: !!block || noEmail,
-        onClick: () => {
-          const res = ctx.actions.sendPaymentLink(ctx.store, accountId, ui.channel);
-          if (!res.ok) {
-            ui.error = res.message;
-            toast(res.message, { kind: res.error === 'cooldown' ? 'warn' : 'danger', testid: 'send-link-toast' });
-            draw();
-            return;
-          }
-          ui.sent = res;
-          toast(`Payment link sent by ${res.channel === 'sms' ? 'SMS' : 'email'} to ${res.to}.`, { kind: 'ok', testid: 'send-link-toast' });
-          draw();
-        },
-      }),
-    ]);
-  }
-
-  m.open();
-  draw();
-  // Focus the first control of the freshly drawn body (open() focused the empty body).
-  const first = m.el.querySelector('.seg-btn.is-on, button:not([disabled])');
-  if (first) first.focus({ preventScroll: true });
 }
