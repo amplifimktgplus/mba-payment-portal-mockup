@@ -9,6 +9,8 @@ import { createSeedState, HEROES } from '../src/data/seed.js';
 import { createStore, nowOf } from '../src/core/store.js';
 import * as A from '../src/core/actions/index.js';
 import { addMinutes } from '../src/core/clock.js';
+import { inboxEmails } from '../src/core/selectors.js';
+import { QR_BASE } from '../src/core/config.js';
 
 const SEED = createSeedState();
 const seed = () => structuredClone(SEED);
@@ -197,4 +199,41 @@ test('Welcome\'s main button follows the state', () => {
   assert.equal(welcome(st, 'rosa').data.primary, 'nothing');
   assert.equal(A.finishWelcome(st, 'settle').error, 'not_payable');
   assert.equal(screenOf(st).screen, 'B11');
+});
+
+// V2 Task 10 (design §8.2): the demo inbox lists the email deliveries to the person, newest first,
+// each with the link it carried.
+test('the demo inbox: every email to the person, newest first, with its link', () => {
+  const st = mk();
+  assert.deepEqual(inboxEmails(st.get(), 'ac_juan'), []); // Juan's seeded links went by SMS
+  const one = A.sendPaymentLink(st, 'ac_juan', 'email');
+  assert.equal(one.ok, true, JSON.stringify(one));
+  const first = inboxEmails(st.get(), 'ac_juan');
+  assert.deepEqual(first, [{
+    requestId: one.requestId, accountId: 'ac_juan', at: first[0]?.at, to: 'j•••@example.com', firstName: 'Juan',
+    token: hero('juan').token, url: QR_BASE + hero('juan').token,
+  }]);
+  // A second loan's email: the same person's inbox, opened from any of their loans; SMS is not email.
+  const two = A.sendPaymentLink(st, 'ac_juan_dl', 'email');
+  assert.equal(two.ok, true, JSON.stringify(two));
+  assert.equal(A.sendPaymentLink(st, 'ac_juan_tc', 'sms').ok, true);
+  const both = inboxEmails(st.get(), 'ac_juan_tc');
+  assert.deepEqual(both.map((e) => [e.requestId, e.accountId, e.token]), [
+    [two.requestId, 'ac_juan_dl', 'Lm4QwT8zRv2NcX6pHs3KdA'],
+    [one.requestId, 'ac_juan', hero('juan').token],
+  ]);
+  assert.ok(both[0].at > both[1].at, 'newest first');
+  assert.equal(both[0].url, `${QR_BASE}Lm4QwT8zRv2NcX6pHs3KdA`);
+  // A link revoked later stays in the email that carried it (opening it then says it is no longer
+  // valid), even after a new link goes out for that plan.
+  assert.equal(A.revokeLink(st, 'ac_juan_dl').ok, true);
+  const fresh = A.sendPaymentLink(st, 'ac_juan_dl', 'sms');
+  assert.equal(fresh.ok, true, JSON.stringify(fresh));
+  assert.notEqual(fresh.token, 'Lm4QwT8zRv2NcX6pHs3KdA');
+  assert.equal(inboxEmails(st.get(), 'ac_juan')[0].token, 'Lm4QwT8zRv2NcX6pHs3KdA');
+  assert.equal(A.resolveToken(st.get(), 'Lm4QwT8zRv2NcX6pHs3KdA').status, 'revoked');
+  // Someone else's inbox holds only their own emails; an unknown account has none.
+  const maria = inboxEmails(st.get(), 'ac_maria');
+  assert.ok(maria.length >= 1 && maria.every((e) => e.accountId === 'ac_maria' && e.token === hero('maria').token), JSON.stringify(maria));
+  assert.deepEqual(inboxEmails(st.get(), 'ac_nobody'), []);
 });

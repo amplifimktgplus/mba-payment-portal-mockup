@@ -215,7 +215,62 @@ const TASKS = [
   { id: 'task-denied', hash: '#/m/task/approve' }, // as Agent: "Requires Supervisor"
 ];
 
-const TARGETS = [...MBA, ...BORROWER, ...HOME, ...TASKS];
+/**
+ * Task 10 (design §8): the borrower's demo inbox (one email; empty), Welcome for one loan (Maria), the
+ * loans dashboard with a payment being confirmed, and B3 / B6 / B8 for one loan and for several
+ * (b-WELCOME, b-LOANS, b-B3 and b-B8 above are Juan's: three loans). --only b- keeps every borrower
+ * target.
+ */
+const JOURNEY = [
+  {
+    id: 'b-inbox',
+    hash: '#/b/inbox?account=ac_juan',
+    setup: ({ store, ctx }) => {
+      const r = ctx.actions.sendPaymentLink(store, 'ac_juan', 'email'); // as Agent, the demo's role
+      if (!r.ok) throw new Error(`v2-visual: sendPaymentLink ${r.error}`);
+    },
+  },
+  { id: 'b-inbox-empty', hash: '#/b/inbox?account=ac_juan' },
+  { id: 'b-WELCOME-maria', hash: link('maria'), setup: () => window.__V2V__.verify() },
+  {
+    id: 'b-LOANS-pending',
+    hash: link('juan'),
+    setup: async ({ store, ctx }) => {
+      const a = ctx.actions;
+      a.setPendingDelay(store, 'manual'); // stays pending while it is measured
+      await window.__V2V__.verify();
+      a.finishWelcome(store, 'settle');
+      a.startCheckout(store, { method: 'GCash', outcome: 'pending' });
+      a.showLoans(store); // Sample Bank: Being confirmed; the other two can be paid
+    },
+  },
+  { id: 'b-B3-maria', hash: link('maria'), setup: async ({ store, ctx }) => { await window.__V2V__.verify(); ctx.actions.finishWelcome(store, 'continue'); } },
+  {
+    id: 'b-B6-juan',
+    hash: link('juan'),
+    setup: async ({ store, ctx }) => {
+      const a = ctx.actions;
+      a.setPendingDelay(store, 'manual');
+      await window.__V2V__.verify();
+      a.finishWelcome(store, 'settle');
+      a.startCheckout(store, { method: 'GCash', outcome: 'pending' });
+      a.clearScreenOverride(store); // B6, with All my loans
+    },
+  },
+  {
+    id: 'b-B8-maria',
+    hash: link('maria'),
+    setup: async ({ store, ctx }) => {
+      const a = ctx.actions;
+      await window.__V2V__.verify();
+      a.finishWelcome(store, 'settle');
+      const r = a.startCheckout(store, { method: 'GCash', outcome: 'success' });
+      a.deliverWebhook(store, r.attemptId, 'paid'); // one loan: V1's Back to my arrangement
+    },
+  },
+];
+
+const TARGETS = [...MBA, ...BORROWER, ...HOME, ...TASKS, ...JOURNEY];
 
 // ------------------------------------------------------------------------------------------------
 // In-page helpers (installed before each setup)
@@ -369,7 +424,8 @@ async function check(browser, target, width) {
     await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running' || a.effect?.getTiming().iterations === Infinity), { timeout: 3000, polling: 50 }).catch(() => {});
 
     Object.assign(out, await page.evaluate(measure));
-    out.screen = await page.evaluate(() => document.querySelector('[data-testid="borrower-screen"]')?.dataset.screen || document.querySelector('[data-testid="page-title"]')?.textContent.trim() || null);
+    // [data-screen]: a borrower screen (B0–B12, WELCOME, LOANS) or the demo inbox (INBOX, Task 10).
+    out.screen = await page.evaluate(() => document.querySelector('[data-screen]')?.dataset.screen || document.querySelector('[data-testid="page-title"]')?.textContent.trim() || null);
     const shot = join(SHOTS, `${target.id}-${width}.png`);
     await page.screenshot({ path: shot, fullPage: true });
     out.shot = shot.slice(root.length + 1);

@@ -1,5 +1,6 @@
 // Read-only derived data. Every KPI is computed from the records (design C6) — never hard-coded.
 import { DEMO_NOW, DEMO_TODAY, addDays, phtMonth, phtDate } from './clock.js';
+import { QR_BASE } from './config.js';
 import { formatPHP } from './money.js';
 import { borrowerName, humanize, STATUS_TONE } from './format.js';
 
@@ -300,6 +301,37 @@ export function personAccounts(state, accountId) {
   const key = personKey(acc);
   if (!key) return [acc];
   return vals(state.accounts).filter((a) => personKey(a) === key).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+}
+
+/** The plan's link (token) that an email sent at `at` carried: its lineage's token that was live then (created by then, not yet revoked); else the lineage's newest. */
+function linkAt(state, lineageId, at) {
+  const toks = vals(state.tokens).filter((t) => t.lineageId === lineageId).sort((a, b) => (a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : 0));
+  return toks.find((t) => t.createdAt <= at && (!t.revokedAt || t.revokedAt > at)) || toks[0] || null;
+}
+
+/**
+ * V2 (design §8.2): the borrower's demo inbox. Every `email` delivery on the requests of the person
+ * behind accountId (personAccounts), newest first:
+ * { requestId, accountId, at, to (the masked address it went to), firstName, token, url = QR_BASE + token }.
+ * A link revoked later stays in the email that carried it, as it would in a real inbox.
+ */
+export function inboxEmails(state, accountId) {
+  const ids = new Set(personAccounts(state, accountId).map((a) => a.id));
+  const out = [];
+  for (const r of vals(state.requests)) {
+    if (!ids.has(r.accountId)) continue;
+    const acc = state.accounts[r.accountId];
+    const lineageId = state.arrangements[r.arrangementId]?.lineageId ?? null;
+    for (const d of r.deliveries || []) {
+      if (d.channel !== 'email') continue;
+      const tok = linkAt(state, lineageId, d.at);
+      out.push({
+        requestId: r.id, accountId: r.accountId, at: d.at, to: d.to, firstName: acc.borrower.first,
+        token: tok ? tok.token : null, url: tok ? QR_BASE + tok.token : null,
+      });
+    }
+  }
+  return out.sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : a.requestId < b.requestId ? 1 : a.requestId > b.requestId ? -1 : 0));
 }
 
 /** Open exception counts by type (dashboard / reconciliation summary). */

@@ -14,7 +14,8 @@ import { bui, bcard, bhead, bmark, openSupport, receiptHtml } from './parts.js';
 import { METHOD_MARKS, METHOD_ICONS } from './payLogos.js';
 // V2 Task 4 (design C13): V1's Midnight-only parts are dropped (the B2 keypad and verified hold, the
 // B3 stacked installments, the B4 glide, the B8 printer, count-ups); every screen draws one way.
-// V2 (plan Task 3): WELCOME and LOANS, after the code.
+// V2 (plan Task 3): WELCOME and LOANS, after the code. Task 10: B3 and B6 lead back to the loans
+// dashboard ("All my loans") and B8 ends with "Go to my dashboard" when the person has 2+ loans.
 import { V2_SCREENS } from './v2screens.js';
 
 const EMPTY_DIGITS = () => ['', '', '', '', '', ''];
@@ -68,6 +69,21 @@ function segments(insts, currentSeq, { label }) {
     wrap.appendChild(h('span', { class: ['bseg', `is-${st}`] }));
   }
   return wrap;
+}
+
+/**
+ * V2 (plan Task 10, design §8.1): "All my loans", back to the loans dashboard, for a person with two
+ * or more loans with MBA. B3 shows it (b3-loans); so does B6 (b6-loans), so a loan whose payment is
+ * being confirmed is not a dead end: the person's other loans can still be paid (design §8.3).
+ */
+function allLoans(ctx, testid) {
+  return btn('All my loans', {
+    variant: 'ghost', icon: 'arrowLeft', testid, cls: 'bback',
+    onClick: () => {
+      const r = ctx.actions.showLoans(ctx.store);
+      if (!r.ok) toast(r.message, { kind: 'warn', testid: 'borrower-error' });
+    },
+  });
 }
 
 /** Progress block shared by B3 / B8 / B9. */
@@ -369,7 +385,7 @@ function B3(ctx, d) {
   return bcard(ctx, {
     step: 'review',
     cls: 'bcard-b3',
-    body: [head, amountCard, payBlock, prog, details, schedule, links],
+    body: [d.loanCount >= 2 ? allLoans(ctx, 'b3-loans') : null, head, amountCard, payBlock, prog, details, schedule, links],
   });
 }
 
@@ -507,9 +523,11 @@ function B5(ctx, d) {
 function B6(ctx, d) {
   const a = d.attempt || {};
   const auto = ctx.store.get().demo.pendingDelay === 'auto';
+  const several = ctx.actions.borrowerAccounts(ctx.store.get()).length >= 2;
   return bcard(ctx, {
     step: 'pay',
     body: [
+      several ? allLoans(ctx, 'b6-loans') : null,
       bhead({
         mark: bmark('clock', 'warn'),
         eyebrow: 'Payment pending',
@@ -616,7 +634,17 @@ function B8(ctx, d) {
     notice(h('span', {}, `A confirmation was sent to your registered mobile ${d.maskedMobile}. `, tag('Simulated', { tone: 'neutral' })), { tone: 'ok', testid: 'sms-confirmation' }),
     h('div', { class: 'bactions' },
       btn('Download receipt', { variant: 'primary', size: 'lg', block: true, icon: 'download', testid: 'download-receipt', onClick: download }),
-      btn('Back to my arrangement', { variant: 'secondary', size: 'lg', block: true, testid: 'back-to-arrangement', onClick: () => ctx.actions.clearScreenOverride(ctx.store) })),
+      // V2 (design §8.1, C3): with several loans the receipt leads to the loans dashboard; with one,
+      // V1's Done: back to the plan (B3).
+      d.loanCount >= 2
+        ? btn('Go to my dashboard', {
+          variant: 'secondary', size: 'lg', block: true, testid: 'b8-dashboard',
+          onClick: () => {
+            const r = ctx.actions.showLoans(ctx.store);
+            if (!r.ok) toast(r.message, { kind: 'warn', testid: 'borrower-error' });
+          },
+        })
+        : btn('Back to my arrangement', { variant: 'secondary', size: 'lg', block: true, testid: 'back-to-arrangement', onClick: () => ctx.actions.clearScreenOverride(ctx.store) })),
     h('p', { class: 'bsmall bcenter' }, 'This is a payment confirmation, not an official receipt.'),
   ];
   return bcard(ctx, {

@@ -32,6 +32,7 @@ import * as remittances from './mba/remittances.js';
 import * as settings from './mba/settings.js';
 import * as tasks from './mba/tasks/index.js';
 import { renderBorrower } from './borrower/borrower.js';
+import { renderInbox } from './borrower/inbox.js';
 import { playSplash } from './ui/splash.js';
 import { getLook, applyLook } from './ui/look.js';
 
@@ -61,6 +62,8 @@ function boot() {
   router.on('/b', borrowerRoute);
   router.on('/b/t/:token', borrowerRoute);
   router.on('/b/ref', borrowerRoute);
+  // V2 Task 10 (design §8.2): the borrower's demo inbox, #/b/inbox?account=<id> (default ac_juan).
+  router.on('/b/inbox', (params, query) => borrowerFrame(renderInbox(ctx, query || {})));
   for (const m of MBA_MODULES) m.register(router, ctx);
 
   // Side effects of entering a route (kept out of render so a re-render never repeats them).

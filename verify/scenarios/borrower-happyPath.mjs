@@ -156,8 +156,11 @@ export default async function borrowerHappyPath(page, t) {
   t.assert(html.includes('Payment confirmation') && html.includes('₱2,500.00') && html.includes(st.txn), 'receipt file content');
   t.log(`receipt MBA-receipt-${st.txn}.html (${html.length} bytes)`);
 
-  // Back to the arrangement: next installment is now due.
-  await t.click('back-to-arrangement');
+  // Back to the arrangement: next installment is now due. V2 (Task 10): Juan has three loans, so B8
+  // ends with "Go to my dashboard"; his Sample Bank card opens the same plan screen (B3).
+  await t.click('b8-dashboard');
+  await t.waitFor(screenSel('LOANS'));
+  await t.click('loan-open-ac_juan');
   await t.waitFor(screenSel('B3'));
   const after = await screenText(t);
   t.assert(after.includes('Installment 4 of 6') && after.includes('Due Jan 5, 2027') && after.includes('₱7,500.00 paid of ₱15,000.00'), 'B3 after payment does not show installment 4');

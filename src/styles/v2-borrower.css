@@ -1,0 +1,129 @@
+/* v2-borrower.css — the borrower journey's new screens (V2, design §8; plan Task 10): Welcome, the
+   loans dashboard, "All my loans" on a loan's own screens, and the demo inbox.
+   Colours: the Graphite custom properties only (theme-graphite.css); no colour literals here.
+   Graphite here (design §6, anti-goal "dark again"): the borrower welcome (the purple glow into
+   graphite), the loans dashboard's one summary panel (.gr-panel) and primary buttons; the rest is
+   light cards on hairlines. */
+
+/* =============================================================================================
+   Welcome (src/borrower/v2screens.js WELCOME): the card's body is the glow, edge to edge
+   ============================================================================================= */
+.bcard-welcome .bcard-body { padding: 0; }
+.bwelcome {
+  display: flex; flex-direction: column; gap: 28px;
+  padding: 36px 32px 32px;
+  border-radius: 0;
+  background: radial-gradient(130% 75% at 15% 0, var(--gr-glow-purple), var(--gr-graphite) 65%);
+}
+.bwelcome-logo { display: block; width: 72px; height: 72px; margin: 0 0 28px; }
+.bwelcome .bh1 { font-size: 30px; line-height: 1.2; color: var(--gr-white); text-wrap: balance; }
+.bwelcome .blead { margin-top: 12px; font-size: 18px; color: var(--gr-white); }
+.bwelcome-actions { gap: 12px; }
+
+/* =============================================================================================
+   Loans dashboard (LOANS): one graphite summary panel, then one light card per loan
+   ============================================================================================= */
+.bloans { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.bloans-sum { display: flex; flex-direction: column; gap: 6px; padding: 22px 24px; }
+.bloans-sum .bh1 { color: var(--gr-white); }
+.bloans-total { margin: 2px 0 0; font-size: 16px; color: var(--gr-white); }
+.bloans-total strong { font-size: 24px; font-weight: 800; letter-spacing: -0.015em; }
+.bloans-note { margin: 0; font-size: 14px; color: var(--gr-on-dark-muted); }
+
+.bloans-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.bloan {
+  position: relative; display: flex; flex-direction: column; gap: 10px; min-width: 0;
+  padding: 6px 20px 16px; /* the name row is 44px tall (its tap target), so less on top */
+  border: 1px solid var(--gr-line); border-radius: var(--gr-radius-card);
+  background: var(--gr-field);
+}
+.bloan:hover { border-color: var(--gr-outline); }
+.bloan-name { margin: 0; font-size: 17px; font-weight: 700; line-height: 1.3; }
+/* The card's button is stretched over the whole card, so a tap anywhere on it opens the loan;
+   Pay sits above it. Its focus ring outlines the card. */
+.bloan-open {
+  display: flex; align-items: center; min-height: 44px; max-width: 100%; padding: 0;
+  border: 0; background: none; color: var(--gr-text);
+  font: inherit; text-align: left; overflow-wrap: anywhere; cursor: pointer;
+}
+.bloan-open::after { content: ''; position: absolute; inset: 0; border-radius: var(--gr-radius-card); }
+.bloan-open:focus-visible { outline: none; }
+.bloan-open:focus-visible::after { outline: 2px solid var(--gr-accent); outline-offset: 2px; }
+.bloan-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
+.bloan-due { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.bloan-amount { font-size: 24px; font-weight: 800; line-height: 1.15; letter-spacing: -0.015em; color: var(--gr-text); }
+.bloan-date { font-size: 14px; color: var(--gr-muted); }
+.bloan-pay { position: relative; z-index: 1; flex: none; min-width: 112px; }
+.bloan-row .chip { flex: none; }
+.bloan-prog { display: flex; flex-direction: column; gap: 6px; }
+.bloan-paid { font-size: 14px; color: var(--gr-muted); }
+
+/* =============================================================================================
+   "All my loans" on a loan's own screens (B3, B6): a back link above the heading
+   ============================================================================================= */
+.bcard-body > .bback { align-self: flex-start; margin: -8px 0 -8px -14px; padding: 0 14px; }
+
+/* =============================================================================================
+   The demo inbox (src/borrower/inbox.js): the borrower's own email app, simulated
+   ============================================================================================= */
+.binbox { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.binbox-app {
+  min-width: 0; overflow: hidden;
+  border: 1px solid var(--gr-line); border-radius: var(--gr-radius-panel);
+  background: var(--gr-card);
+}
+.binbox-bar {
+  display: flex; align-items: center; gap: 10px; padding: 14px 20px;
+  border-bottom: 1px solid var(--gr-line); background: var(--gr-surface-2);
+  color: var(--gr-text); font-weight: 700;
+}
+.binbox-bar .icon { color: var(--gr-accent); }
+.binbox-count {
+  margin-left: auto; min-width: 26px; padding: 2px 9px; border-radius: 999px;
+  background: var(--gr-accent); color: var(--gr-white); font-size: 13px; text-align: center;
+}
+
+.binbox-list { list-style: none; margin: 0; padding: 0; border-bottom: 1px solid var(--gr-line); }
+.binbox-list > li + li { border-top: 1px solid var(--gr-line); }
+.binbox-item {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; width: 100%; min-height: 44px;
+  padding: 12px 20px; border: 0; background: none; color: var(--gr-text);
+  font: inherit; text-align: left; cursor: pointer;
+}
+.binbox-item:hover { background: var(--gr-menu-hover); }
+.binbox-item.is-on { background: var(--gr-surface-2); box-shadow: inset 3px 0 0 var(--gr-accent); }
+.binbox-from { min-width: 0; font-weight: 700; overflow-wrap: anywhere; }
+.binbox-time { font-size: 13px; color: var(--gr-muted); white-space: nowrap; }
+.binbox-subject { grid-column: 1 / -1; font-size: 15px; font-weight: 600; }
+.binbox-snippet { grid-column: 1 / -1; font-size: 14px; color: var(--gr-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* The open email: V1's preview (messagePreview), set in the app rather than in a box of its own. */
+.binbox-mail .lp { border: 0; border-radius: 0; background: none; }
+.binbox-mail .lp-head { padding: 14px 20px 0; border-bottom: 0; font-size: 13px; font-weight: 600; color: var(--gr-muted); }
+.binbox-mail .lp-mail { margin: 12px 20px 20px; }
+/* From / Subject: the value wraps in its own column on a phone, not back under the label. */
+.binbox-mail .lp-mail-meta > div { display: grid; grid-template-columns: 64px minmax(0, 1fr); column-gap: 8px; }
+.binbox-mail .lp-k { min-width: 0; margin: 0; }
+.binbox-mail .lp-mail-body p { color: var(--gr-text); }
+.binbox-open { align-self: flex-start; max-width: 100%; white-space: normal; text-align: center; }
+
+.binbox-empty { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 36px 24px 40px; text-align: center; color: var(--gr-muted); }
+.binbox-empty .icon { margin-bottom: 6px; color: var(--gr-accent); }
+.binbox-empty p { margin: 0; }
+.binbox-empty-title { font-size: 17px; font-weight: 700; color: var(--gr-text); }
+
+/* ---- phones ------------------------------------------------------------------------------- */
+@media (max-width: 600px) {
+  .bwelcome { gap: 24px; padding: 28px 20px 24px; }
+  .bwelcome-logo { width: 60px; height: 60px; margin-bottom: 22px; }
+  .bwelcome .bh1 { font-size: 26px; }
+  .bwelcome .blead { font-size: 17px; }
+  .bloans-sum { padding: 20px; }
+  .bloan { padding: 4px 16px 14px; }
+  .bloan-amount { font-size: 22px; }
+  .bloan-pay { min-width: 96px; }
+  .binbox-item { padding: 12px 16px; }
+  .binbox-mail .lp-head { padding: 12px 16px 0; }
+  .binbox-mail .lp-mail { margin: 12px 12px 16px; }
+  .binbox-open { align-self: stretch; }
+}

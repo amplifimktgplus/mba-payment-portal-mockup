@@ -1,13 +1,25 @@
-// V2 borrower screens (plan Task 3, design §8.1): WELCOME, once per verified session, and LOANS, the
-// loans dashboard for a person with two or more loans. Working and plainly styled with V1's kit and
-// borrower parts; V2 Task 10 gives them their final design. Data comes from
-// actions.borrowerScreen(state); every change goes through core actions (finishWelcome, showLoans,
-// selectLoan, beginCheckout). Both screens are after the code, so creditor and amounts may show.
+// V2 borrower screens (design §8.1; plan Tasks 3 and 10): WELCOME, once per verified session, and
+// LOANS, the loans dashboard for a person with two or more loans. Task 10's design:
+// - Welcome is the borrower welcome on the graphite glow (design §6): the logo, "Welcome, <first
+//   name>. You're verified.", how many loans, one main button that follows the link's loan
+//   (welcome-primary) and, for two or more loans, "See all my loans".
+// - Loans has one graphite summary panel (.gr-panel: "You have N loans", what is left on all of
+//   them), then one light card per loan, nearest due first: creditor, amount due, "Due <d MMM>",
+//   "n of m paid", and Pay or a status chip. Tapping a card opens that loan (selectLoan → its B3).
+// Data comes from actions.borrowerScreen(state); every change goes through core actions
+// (finishWelcome, showLoans, selectLoan, beginCheckout). Both screens come after the code, so the
+// creditor and amounts may show. Contact MBA Support stays on both (the card's help row).
+// Styles: styles/v2-borrower.css.
 
-import { h, btn, chip, toast, formatPHP, fmtDate } from '../ui/kit.js';
-import { bcard, bhead, bmark } from './parts.js';
+import logoWhiteSvg from '../assets/mba_logo_white.svg';
+import { h, btn, chip, progress, toast, formatPHP } from '../ui/kit.js';
+import { fmtDayMonthYear } from '../core/tasks.js';
+import { bcard, bhead } from './parts.js';
 
+const LOGO_URL = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(logoWhiteSvg)}`;
 const warn = (r) => { if (r && !r.ok) toast(r.message, { kind: 'warn', testid: 'borrower-error' }); };
+/** '2026-12-05' → '5 Dec' (the plan's "Due <d MMM>"). */
+const dayMonth = (date) => fmtDayMonthYear(date).replace(/ \d{4}$/, '');
 
 /** welcome-primary's label, by the state of the link's own loan (design §8.1). */
 function primaryLabel(d) {
@@ -21,13 +33,14 @@ function WELCOME(ctx, d) {
   const { store, actions } = ctx;
   const several = d.loanCount >= 2;
   return bcard(ctx, {
-    body: h('div', { class: 'bwelcome', testid: 'welcome', dataset: { primary: d.primary } },
+    cls: 'bcard-welcome',
+    body: h('div', { class: ['bwelcome', 'gr-panel'], testid: 'welcome', dataset: { primary: d.primary } },
       bhead({
-        mark: bmark('check', 'ok'),
+        mark: h('img', { class: 'bwelcome-logo', src: LOGO_URL, alt: '', width: 72, height: 72 }),
         title: `Welcome, ${d.firstName}. You’re verified.`,
         lead: several ? `You have ${d.loanCount} loans with MBA.` : 'Your payment plan is ready.',
       }),
-      h('div', { class: 'bactions' },
+      h('div', { class: 'bactions bwelcome-actions' },
         btn(primaryLabel(d), {
           variant: 'primary', size: 'lg', block: true, testid: 'welcome-primary',
           onClick: () => warn(actions.finishWelcome(store, d.primary === 'settle' ? 'settle' : 'continue')),
@@ -38,6 +51,7 @@ function WELCOME(ctx, d) {
   });
 }
 
+/** The chip a loan shows instead of Pay (design §8.1: being confirmed, paid, under review). */
 const LOAN_STATUS = Object.freeze({
   pending: ['pending', 'Being confirmed'],
   review: ['in_review', 'Under review'],
@@ -45,7 +59,7 @@ const LOAN_STATUS = Object.freeze({
   none: ['none', 'No payment due'],
 });
 
-function loanItem(ctx, l) {
+function loanCard(ctx, l) {
   const { store, actions } = ctx;
   const open = () => warn(actions.selectLoan(store, l.accountId));
   const pay = () => {
@@ -53,26 +67,46 @@ function loanItem(ctx, l) {
     warn(r.ok ? actions.beginCheckout(store) : r);
   };
   const status = LOAN_STATUS[l.state];
-  const rows = [
-    [l.creditorName, l.canPay ? formatPHP(l.amountDue) : null, true],
-    l.dueDate && l.state !== 'completed' ? ['Due', fmtDate(l.dueDate)] : null,
-    l.count ? ['Progress', `${l.paidCount} of ${l.count} paid`] : null,
-  ].filter(Boolean);
-  return h('div', { class: 'bloan', attrs: { role: 'listitem' } },
-    h('dl', { class: 'brows', testid: `loan-${l.accountId}` },
-      rows.map(([k, v, strong]) => h('div', { class: ['brow', strong ? 'brow-strong' : ''] }, h('dt', {}, k), h('dd', { class: 'num' }, v ?? ''))),
-      status ? h('div', { class: 'brow' }, h('dt', {}, 'Status'), h('dd', {}, chip(status[0], { label: status[1] }))) : null),
-    h('div', { class: 'bactions' },
-      l.canPay ? btn(`Pay ${formatPHP(l.amountDue)}`, { variant: 'primary', size: 'lg', block: true, icon: 'lock', testid: `loan-pay-${l.accountId}`, onClick: pay }) : null,
-      btn('See this loan', { variant: 'secondary', block: true, testid: `loan-open-${l.accountId}`, onClick: open })));
+  // The amount and date belong to a payment that is due now or being confirmed; a loan under
+  // review, paid in full or without a plan shows its chip only.
+  const showDue = l.state === 'due' || l.state === 'pending';
+  return h('li', { class: ['bloan', `is-${l.state}`], testid: `loan-${l.accountId}`, dataset: { state: l.state } },
+    h('h2', { class: 'bloan-name' },
+      // The card's own button: stretched over the whole card (CSS), so tapping the card opens the loan.
+      h('button', {
+        type: 'button', class: 'bloan-open', testid: `loan-open-${l.accountId}`,
+        attrs: { 'aria-label': `${l.creditorName}: see this loan` },
+        on: { click: open },
+      }, l.creditorName)),
+    h('div', { class: 'bloan-row' },
+      showDue
+        ? h('div', { class: 'bloan-due' },
+          h('span', { class: 'bloan-amount num' }, formatPHP(l.amountDue)),
+          l.dueDate ? h('span', { class: 'bloan-date' }, `Due ${dayMonth(l.dueDate)}`) : null)
+        : null,
+      l.canPay
+        ? btn('Pay', {
+          variant: 'primary', icon: 'lock', testid: `loan-pay-${l.accountId}`, cls: 'bloan-pay',
+          attrs: { 'aria-label': `Pay ${formatPHP(l.amountDue)} to ${l.creditorName}` }, onClick: pay,
+        })
+        : status ? chip(status[0], { label: status[1], testid: `loan-status-${l.accountId}` }) : null),
+    l.count
+      ? h('div', { class: 'bloan-prog' },
+        progress({ value: l.paidCount, max: l.count, label: `${l.paidCount} of ${l.count} installments paid` }),
+        h('span', { class: 'bloan-paid num' }, `${l.paidCount} of ${l.count} paid`))
+      : null);
 }
 
 function LOANS(ctx, d) {
   return bcard(ctx, {
+    cls: 'bcard-loans',
     body: h('div', { class: 'bloans', testid: 'loans' },
-      bhead({ title: `You have ${d.loans.length} loans`, lead: 'Pay each loan on its own. Your payment goes to that loan’s plan.' }),
-      h('p', { class: 'btext', testid: 'loans-total' }, `${formatPHP(d.totalRemaining)} left to pay on all loans`),
-      h('div', { class: 'bactions', attrs: { role: 'list', 'aria-label': 'Your loans' } }, d.loans.map((l) => loanItem(ctx, l)))),
+      h('section', { class: ['bloans-sum', 'gr-panel'] },
+        bhead({ title: `You have ${d.loans.length} loans` }),
+        h('p', { class: 'bloans-total', testid: 'loans-total' },
+          h('strong', { class: 'num' }, formatPHP(d.totalRemaining)), ' left to pay on all loans'),
+        h('p', { class: 'bloans-note' }, 'Pay each loan on its own. Nearest due date first.')),
+      h('ul', { class: 'bloans-list', attrs: { 'aria-label': 'Your loans' } }, d.loans.map((l) => loanCard(ctx, l)))),
   });
 }
 
