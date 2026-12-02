@@ -83,7 +83,10 @@
 }
 
 @media (max-width: 720px) {
-  /* The top bar wraps on phones: Help's menu spans the bar instead of hanging off its button. */
-  .help { position: static; }
-  .help-panel { left: 16px; right: 16px; width: auto; top: calc(100% + 4px); }
+  /* The top bar wraps on phones: Help's menu and the notifications panel span the bar instead of
+     hanging off their buttons. (Task 12: hung off the bell, which now sits left of the role switcher,
+     the notifications panel ran off the left edge of a 375 px screen.) The unread badge stays put:
+     it is anchored to the bell button itself. */
+  .help, .notif { position: static; }
+  .help-panel, .notif-panel { left: 16px; right: 16px; width: auto; top: calc(100% + 4px); }
 }

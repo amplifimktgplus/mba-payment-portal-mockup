@@ -2,6 +2,7 @@
 //   - the lowest text contrast on the page (every visible text node against its nearest opaque
 //     background, or against each stop of a gradient: docs/v2-preview/shoot.mjs's algorithm);
 //   - sideways scroll: document scrollWidth − innerWidth;
+//   - text cut off by the left edge of the screen (Task 12: scrollWidth cannot show it);
 //   - console errors, page errors and blocked network requests.
 //
 //   node verify/v2-visual.mjs [--file dist/v2/index.html] [--sizes 1440,1024,768,375] [--only <id>[,<id>]]
@@ -13,12 +14,15 @@
 // - --only keeps the targets whose id equals, or starts with, one of the given values
 //   (--only home keeps home-agent, home-supervisor, …).
 // - Screenshots: verify/shots-v2/visual/<id>-<size>.png (full page). One JSON line per check.
-// - Exit code 1 if any contrast is below 4.5, any overflow is above 0, or any error occurred.
+// - Exit code 1 if any contrast is below 4.5, any overflow is above 0, any text is cut off by the left
+//   edge, any expected text is missing, or any error occurred.
 //
-// TARGETS: { id, hash, role?, setup? }. hash is a string, or a function (state) => string run in the
-// page. setup(mba) runs in the page with mba = window.__MBA__ ({ store, router, ctx }) and may be
-// async; window.__V2V__ (installed before it) has the borrower-journey helpers below.
-// Tasks 5–10 append their screens to TARGETS.
+// TARGETS: { id, hash, role?, setup?, expect? }. hash is a string, or a function (state) => string run
+// in the page. setup(mba) runs in the page with mba = window.__MBA__ ({ store, router, ctx }) and may be
+// async; window.__V2V__ (installed before it) has the borrower-journey helpers below. expect: text the
+// page must show (Task 12: the longest values, so the sideways-scroll check is made with them on the
+// page); a missing one fails the check.
+// Tasks 5–10 append their screens to TARGETS; Task 12 adds the final ones (FINAL below).
 
 import puppeteer from 'puppeteer-core';
 import { mkdirSync, existsSync } from 'node:fs';
@@ -45,6 +49,13 @@ const link = (key) => `#/b/t/${HEROES.find((x) => x.key === key).token}`;
 
 // ------------------------------------------------------------------------------------------------
 // Targets
+
+/**
+ * Task 12 (plan Review Focus 5): the longest values. At 375 px nothing may scroll sideways on Home, any
+ * task step or the loans dashboard while they show: the largest figure (At a glance, collected this
+ * month), the longest task name and the longest creditor name.
+ */
+const LONGEST = { figure: '₱1,165,621.82', task: 'Set up a payment plan', creditor: 'Demo Lender (demo)' };
 
 /** Every MBA route in design §5, on the ids the plan names (cr_sb, pf_sbq3, ac_juan, ar_juan) and
  *  the first request, payment and exception read from state. */
@@ -98,7 +109,7 @@ const BORROWER = [
   { id: 'b-B1', hash: link('juan') },
   { id: 'b-B2', hash: link('juan'), setup: ({ store, ctx }) => { ctx.actions.sendOtp(store); } },
   { id: 'b-WELCOME', hash: link('juan'), setup: () => window.__V2V__.verify() },
-  { id: 'b-LOANS', hash: link('juan'), setup: async ({ store, ctx }) => { await window.__V2V__.verify(); ctx.actions.finishWelcome(store, 'loans'); } },
+  { id: 'b-LOANS', hash: link('juan'), expect: [LONGEST.creditor], setup: async ({ store, ctx }) => { await window.__V2V__.verify(); ctx.actions.finishWelcome(store, 'loans'); } },
   { id: 'b-B3', hash: link('juan'), setup: async ({ store, ctx }) => { await window.__V2V__.verify(); ctx.actions.finishWelcome(store, 'continue'); } },
   { id: 'b-B4', hash: link('juan'), setup: async ({ store, ctx }) => { await window.__V2V__.verify(); ctx.actions.finishWelcome(store, 'settle'); } },
   {
@@ -161,7 +172,9 @@ const BORROWER = [
 ];
 
 /** Task 5: Home by role (design §7.2), one target per role (--only home keeps all four). */
-const HOME = ['agent', 'supervisor', 'finance', 'admin'].map((role) => ({ id: `home-${role}`, hash: '#/m/home', role }));
+const HOME = ['agent', 'supervisor', 'finance', 'admin'].map((role) => ({
+  id: `home-${role}`, hash: '#/m/home', role, expect: role === 'agent' ? [LONGEST.figure, LONGEST.task] : [LONGEST.figure],
+}));
 
 /**
  * Task 7: every step of the five guided tasks (design §7.3), reached by typing and clicking as a
@@ -170,7 +183,7 @@ const HOME = ['agent', 'supervisor', 'finance', 'admin'].map((role) => ({ id: `h
  */
 const TASKS = [
   { id: 'task-send-qr-1', hash: '#/m/task/send-qr', setup: () => window.__V2V__.type('task-search', 'juan') },
-  { id: 'task-send-qr-2', hash: '#/m/task/send-qr', setup: async () => { await window.__V2V__.type('task-search', 'juan'); await window.__V2V__.click('[data-testid^="task-person-"]'); } },
+  { id: 'task-send-qr-2', hash: '#/m/task/send-qr', expect: [LONGEST.creditor], setup: async () => { await window.__V2V__.type('task-search', 'juan'); await window.__V2V__.click('[data-testid^="task-person-"]'); } },
   { id: 'task-send-qr-2-paused', hash: '#/m/task/send-qr?account=ac_rosa' },
   { id: 'task-send-qr-3', hash: '#/m/task/send-qr?account=ac_juan' },
   { id: 'task-send-qr-4', hash: '#/m/task/send-qr?account=ac_juan', setup: () => window.__V2V__.click('[data-testid="task-next"]') },
@@ -179,18 +192,20 @@ const TASKS = [
     hash: '#/m/task/send-qr?account=ac_juan',
     setup: async () => { await window.__V2V__.click('[data-testid="task-next"]'); await window.__V2V__.click('[data-testid="task-send"]'); },
   },
-  { id: 'task-setup-plan-1', hash: '#/m/task/setup-plan', setup: () => window.__V2V__.type('task-search', 'ma') },
-  { id: 'task-setup-plan-1-loans', hash: '#/m/task/setup-plan?account=ac_juan' }, // none of Juan's loans can take a new plan: each says why
-  { id: 'task-setup-plan-2', hash: '#/m/task/setup-plan?account=ac_mark' },
-  { id: 'task-setup-plan-3', hash: '#/m/task/setup-plan?account=ac_mark', setup: () => window.__V2V__.click('[data-testid="task-next"]') },
+  { id: 'task-setup-plan-1', hash: '#/m/task/setup-plan', expect: [LONGEST.task], setup: () => window.__V2V__.type('task-search', 'ma') },
+  { id: 'task-setup-plan-1-loans', hash: '#/m/task/setup-plan?account=ac_juan', expect: [LONGEST.task, LONGEST.creditor] }, // none of Juan's loans can take a new plan: each says why
+  { id: 'task-setup-plan-2', hash: '#/m/task/setup-plan?account=ac_mark', expect: [LONGEST.task] },
+  { id: 'task-setup-plan-3', hash: '#/m/task/setup-plan?account=ac_mark', expect: [LONGEST.task], setup: () => window.__V2V__.click('[data-testid="task-next"]') },
   {
     id: 'task-setup-plan-4',
     hash: '#/m/task/setup-plan?account=ac_mark',
+    expect: [LONGEST.task],
     setup: async () => { await window.__V2V__.click('[data-testid="task-next"]'); await window.__V2V__.click('[data-testid="task-next"]'); },
   },
   {
     id: 'task-setup-plan-5',
     hash: '#/m/task/setup-plan?account=ac_mark',
+    expect: [LONGEST.task],
     setup: async () => {
       await window.__V2V__.click('[data-testid="task-next"]');
       await window.__V2V__.click('[data-testid="task-next"]');
@@ -270,7 +285,138 @@ const JOURNEY = [
   },
 ];
 
-const TARGETS = [...MBA, ...BORROWER, ...HOME, ...TASKS, ...JOURNEY];
+/**
+ * Task 12, the final targets: V2 surfaces no earlier task measured, so every screen and panel V2 shows is
+ * in the gate (design G1, G6, §12).
+ *   - shell-*: Help and What each section does, search by mobile with its "3 loans" chips, notifications,
+ *     and the menu with More tools open (768 px and below: the phone dock's More opens the drawer).
+ *   - home-all-clear: Home when nothing needs the role (Finance, once every exception is resolved and
+ *     every pending payment confirmed).
+ *   - tour-1 … tour-6: every stop of the tour (at 768 px and below the menu stops point at the dock).
+ *   - list-*: each list Home's Needs your attention opens, with its filter chip and count, reached by
+ *     pressing the item's button as the role it belongs to.
+ *   - task-*: the approve step's send-back error, and send-qr's SMS choice on step 3.
+ *   - b-*: the failed screen B7, and Juan's second loan on B3 and B4 (the longest creditor name on a
+ *     borrower screen).
+ */
+const FINAL = [
+  { id: 'shell-help', hash: '#/m/home', setup: () => window.__V2V__.click('[data-testid="help"]') },
+  {
+    id: 'shell-help-sections',
+    hash: '#/m/home',
+    setup: async () => {
+      await window.__V2V__.click('[data-testid="help"]');
+      await window.__V2V__.click('[data-testid="help-sections"]');
+      await window.__V2V__.until(() => document.querySelector('[data-testid="sections-modal"]'));
+    },
+  },
+  {
+    id: 'shell-search-mobile',
+    hash: '#/m/home',
+    expect: ['3 loans'],
+    setup: async () => {
+      await window.__V2V__.type('global-search', '0917 123 7310');
+      await window.__V2V__.until(() => document.querySelector('[data-testid^="search-loans-"]'));
+    },
+  },
+  {
+    id: 'shell-notifications',
+    hash: '#/m/home',
+    setup: async () => {
+      await window.__V2V__.click('[data-testid="notifications"]');
+      await window.__V2V__.until(() => document.querySelector('[data-testid="notif-panel"]'));
+    },
+  },
+  {
+    id: 'shell-menu-more',
+    hash: '#/m/home',
+    setup: async () => {
+      const dock = document.querySelector('[data-testid="dock-more"]');
+      if (dock && dock.offsetParent) {
+        dock.click();
+        await window.__V2V__.until(() => document.querySelector('[data-testid="mba-layout"]').classList.contains('nav-open'));
+      } else {
+        await window.__V2V__.click('[data-testid="nav-more"]');
+      }
+      await window.__V2V__.until(() => document.querySelector('[data-testid="nav-more"]').getAttribute('aria-expanded') === 'true');
+    },
+  },
+  {
+    id: 'home-all-clear',
+    hash: '#/m/home',
+    role: 'finance',
+    expect: ['All clear: nothing needs you right now.'],
+    setup: async ({ store, ctx }) => {
+      const a = ctx.actions;
+      for (const e of Object.values(store.get().exceptions)) {
+        if (e.status !== 'resolved' && !a.resolveException(store, e.id, 'Checked against PayMongo (demo)').ok) throw new Error(`v2-visual: resolveException ${e.id}`);
+      }
+      for (const x of Object.values(store.get().attempts)) {
+        if (x.status === 'pending' && !a.deliverWebhook(store, x.id, 'paid').ok) throw new Error(`v2-visual: deliverWebhook ${x.id}`);
+      }
+      await window.__V2V__.until(() => document.querySelector('[data-testid="home-all-clear"]'));
+    },
+  },
+  { id: 'tour-1', hash: '#/m/home', expect: ['1 of 6'], setup: () => window.__V2V__.tour(1) },
+  { id: 'tour-2', hash: '#/m/home', expect: ['2 of 6'], setup: () => window.__V2V__.tour(2) },
+  { id: 'tour-3', hash: '#/m/home', expect: ['3 of 6'], setup: () => window.__V2V__.tour(3) },
+  { id: 'tour-4', hash: '#/m/home', expect: ['4 of 6'], setup: () => window.__V2V__.tour(4) },
+  { id: 'tour-5', hash: '#/m/home', expect: ['5 of 6'], setup: () => window.__V2V__.tour(5) },
+  { id: 'tour-6', hash: '#/m/home', expect: ['6 of 6'], setup: () => window.__V2V__.tour(6) },
+  { id: 'list-late', hash: '#/m/home', expect: ['Late installments'], setup: () => window.__V2V__.attention('late') },
+  { id: 'list-followups', hash: '#/m/home', expect: ['Follow-ups due today'], setup: () => window.__V2V__.attention('followups') },
+  { id: 'list-returned', hash: '#/m/home', expect: ['Plans sent back'], setup: () => window.__V2V__.attention('returned') },
+  { id: 'list-not-opened', hash: '#/m/home', expect: ['Links not opened yet'], setup: () => window.__V2V__.attention('not-opened') },
+  { id: 'list-escalated', hash: '#/m/home', role: 'supervisor', expect: ['Escalated borrowers'], setup: () => window.__V2V__.attention('escalated') },
+  { id: 'list-defaulted', hash: '#/m/home', role: 'supervisor', expect: ['Plans that defaulted'], setup: () => window.__V2V__.attention('defaulted') },
+  { id: 'list-exceptions', hash: '#/m/home', role: 'finance', setup: () => window.__V2V__.attention('exceptions') },
+  { id: 'list-pending-payments', hash: '#/m/home', role: 'finance', expect: ['Payments still being confirmed'], setup: () => window.__V2V__.attention('pending-payments') },
+  { id: 'list-import-errors', hash: '#/m/home', role: 'admin', expect: ['Import rows with errors'], setup: () => window.__V2V__.attention('import-errors') },
+  {
+    id: 'task-approve-1-sendback-error',
+    hash: '#/m/task/approve',
+    role: 'supervisor',
+    setup: async () => {
+      await window.__V2V__.click('[data-testid="approve-sendback"]');
+      await window.__V2V__.until(() => document.querySelector('[data-testid="approve-error"]'));
+    },
+  },
+  { id: 'task-send-qr-3-sms', hash: '#/m/task/send-qr?account=ac_juan', setup: () => window.__V2V__.click('[data-testid="task-channel-sms"]') },
+  {
+    id: 'b-B7',
+    hash: link('carlo'),
+    setup: async ({ store, ctx }) => {
+      const a = ctx.actions;
+      await window.__V2V__.verify();
+      a.finishWelcome(store, 'settle');
+      const r = a.startCheckout(store, { method: 'GCash', outcome: 'failed' });
+      a.deliverWebhook(store, r.attemptId, 'failed');
+    },
+  },
+  {
+    id: 'b-B3-second-loan',
+    hash: link('juan'),
+    expect: [LONGEST.creditor],
+    setup: async ({ store, ctx }) => {
+      await window.__V2V__.verify();
+      ctx.actions.finishWelcome(store, 'loans');
+      ctx.actions.selectLoan(store, 'ac_juan_dl');
+    },
+  },
+  {
+    id: 'b-B4-second-loan',
+    hash: link('juan'),
+    expect: [LONGEST.creditor, '₱1,800.00'],
+    setup: async ({ store, ctx }) => {
+      await window.__V2V__.verify();
+      ctx.actions.finishWelcome(store, 'loans');
+      ctx.actions.selectLoan(store, 'ac_juan_dl');
+      ctx.actions.beginCheckout(store);
+    },
+  },
+];
+
+const TARGETS = [...MBA, ...BORROWER, ...HOME, ...TASKS, ...JOURNEY, ...FINAL];
 
 // ------------------------------------------------------------------------------------------------
 // In-page helpers (installed before each setup)
@@ -310,6 +456,17 @@ function installHelpers() {
       const v = ctx.actions.verifyOtp(store, r.code);
       if (!v.ok) throw new Error(`v2-visual: verifyOtp ${v.error}`);
       await frame();
+    },
+    /** Task 12: starts the tour from Home's card and moves to stop n (1–6). */
+    async tour(n) {
+      await window.__V2V__.click('[data-testid="home-tour-start"]');
+      for (let i = 1; i < n; i++) await window.__V2V__.click('[data-testid="tour-next"]');
+      await window.__V2V__.until(() => document.querySelector('[data-testid="tour-step"]')?.textContent.includes(`${n} of 6`));
+    },
+    /** Task 12: on Home, presses an attention item's button and waits for the list it opens. */
+    async attention(id) {
+      await window.__V2V__.click(`[data-testid="attention-${id}-action"]`);
+      await window.__V2V__.until(() => document.querySelector('[data-testid="list-count"]'));
     },
   };
 }
@@ -372,11 +529,24 @@ function measure() {
       }
     }
   }
+  // Task 12: text cut off by the left edge of the screen (e.g. a panel hanging off a button on the left
+  // half of a phone's top bar). Nothing can scroll to content left of 0, so scrollWidth never shows it.
+  // Only text that straddles the edge counts; text wholly off screen is deliberately hidden (skip link).
+  const clippedLeft = [];
+  for (const e of document.querySelectorAll('body *')) {
+    if (!e.offsetParent || ![...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) continue;
+    const r = e.getBoundingClientRect();
+    if (r.width > 1 && r.left < -1 && r.right > 1 && e.checkVisibility({ opacityProperty: true, visibilityProperty: true })) {
+      clippedLeft.push({ text: e.textContent.replace(/\s+/g, ' ').trim().slice(0, 40), left: Math.round(r.left), path: path(e) });
+    }
+  }
   return {
     minContrast: +min.toFixed(2),
     worst,
     low: [...low.values()].sort((a, b) => a.ratio - b.ratio).slice(0, 12),
     overflow: document.documentElement.scrollWidth - window.innerWidth,
+    clippedLeft: clippedLeft.slice(0, 8),
+    clippedLeftCount: clippedLeft.length,
   };
 }
 
@@ -424,6 +594,10 @@ async function check(browser, target, width) {
     await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running' || a.effect?.getTiming().iterations === Infinity), { timeout: 3000, polling: 50 }).catch(() => {});
 
     Object.assign(out, await page.evaluate(measure));
+    if (target.expect?.length) {
+      const missing = await page.evaluate((list) => list.filter((s) => !document.body.innerText.includes(s)), target.expect);
+      if (missing.length) out.missing = missing;
+    }
     // [data-screen]: a borrower screen (B0–B12, WELCOME, LOANS) or the demo inbox (INBOX, Task 10).
     out.screen = await page.evaluate(() => document.querySelector('[data-screen]')?.dataset.screen || document.querySelector('[data-testid="page-title"]')?.textContent.trim() || null);
     const shot = join(SHOTS, `${target.id}-${width}.png`);
@@ -439,6 +613,8 @@ async function check(browser, target, width) {
   const fails = [];
   if (!(out.minContrast >= MIN_CONTRAST)) fails.push(`contrast ${out.minContrast ?? 'unmeasured'} < ${MIN_CONTRAST}`);
   if (!(out.overflow <= 0)) fails.push(`overflow ${out.overflow ?? 'unmeasured'}px`);
+  if (out.clippedLeftCount) fails.push(`${out.clippedLeftCount} text element(s) cut off by the left edge`);
+  if (out.missing) fails.push(`missing text: ${out.missing.join(' | ')}`);
   if (errors.length) fails.push(`${errors.length} error(s)`);
   out.ok = fails.length === 0;
   if (!out.ok) out.fails = fails;
@@ -447,6 +623,11 @@ async function check(browser, target, width) {
 
 if (!existsSync(FILE)) {
   console.error(`v2-visual: ${FILE} does not exist; run: node build.mjs`);
+  process.exit(2);
+}
+const dupes = TARGETS.map((t) => t.id).filter((id, i, all) => all.indexOf(id) !== i);
+if (dupes.length) {
+  console.error(`v2-visual: duplicate target ids (their screenshots would overwrite each other): ${dupes.join(', ')}`);
   process.exit(2);
 }
 const targets = TARGETS.filter((t) => !ONLY.length || ONLY.some((o) => t.id === o || t.id.startsWith(o)));

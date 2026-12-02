@@ -62,6 +62,8 @@ function renderSettings(ctx) {
     actions: h('span', { class: 'muted set-viewing' }, `Viewing as ${ROLE_LABELS[role]}`),
     body: table({
       testid: 'perm-table', pageSize: 50, dense: true,
+      // V2 Task 12: each row is addressable (perm-account-writeoff is account.writeoff's place, design §5).
+      rowTestid: (r) => `perm-${r.key.replace(/\./g, '-')}`,
       columns: [
         { key: 'label', label: 'Action', render: (r) => r.label },
         ...ROLES.map((ro) => ({ key: ro, label: ROLE_LABELS[ro], align: 'center', sortable: false, cls: ro === role ? 'set-col-on' : '', render: (r) => yes(r[ro]) })),

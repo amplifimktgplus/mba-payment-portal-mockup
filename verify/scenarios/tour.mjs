@@ -4,7 +4,8 @@
 //   - Esc closes it, and focus returns to home-tour-start (Esc is not "taken").
 //   - tour-done marks it taken: the card then says "Take the tour again".
 //   - Help → help-tour starts it (from another page it opens Home first); tour-skip marks it taken.
-//   - Demo tools → demo-start-tour starts it; at 375 px the menu stop is the phone dock.
+//   - Demo tools → demo-start-tour starts it; at 375 px the menu stops are the phone dock, and every
+//     one of the six stops has its card and its element on screen (Task 12).
 //   - "Not now" hides the card, also after a reload; Reset demo brings the original card back.
 
 import { TOUR_STOPS, NARROW_TARGETS } from '../../src/ui/tour.js';
@@ -118,16 +119,26 @@ export default async function tour(page, t) {
   await t.click('demo-start-tour');
   await t.waitFor('tour');
   t.assert(!(await t.exists('demo-drawer')), 'the drawer closes when the tour starts');
-  await t.screenshot('tour-stop1-375');
-  await t.click('tour-next');
-  await t.click('tour-next');
-  await t.waitForText('tour-step', '3 of 6');
-  t.assert(await ringedSoon(page, t, NARROW_TARGETS.menu), 'at 375 px the menu stop highlights the dock');
-  const card = await page.$eval('[data-testid="tour"]', (n) => { const r = n.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom }; });
-  t.assert(card.left >= 0 && card.right <= 375 && card.top >= 0 && card.bottom <= 812, `the card is on screen at 375: ${JSON.stringify(card)}`);
-  await t.screenshot('tour-stop3-375');
-  await t.click('tour-next');
-  t.assert(await ringedSoon(page, t, NARROW_TARGETS.more), 'at 375 px the More tools stop highlights the dock\'s More');
+  // Task 12: all six stops at 375 px. On a phone the top bar scrolls with the page, so after the
+  // first stops scroll down, Search and Viewing as must be brought back on screen; each stop's card
+  // (with its Next / Back) and its element must be on screen, or a phone has no way on (no Esc key).
+  const onScreen = (sel) => page.$eval(sel, (n) => { const r = n.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom }; });
+  for (let i = 0; i < TOUR_STOPS.length; i++) {
+    const stop = TOUR_STOPS[i];
+    const target = NARROW_TARGETS[stop.id] || stop.target;
+    await t.waitForText('tour-step', `${i + 1} of 6`);
+    t.assert(await ringedSoon(page, t, target), `at 375 px stop ${i + 1} (${stop.id}) does not highlight ${target}`);
+    const card = await onScreen('[data-testid="tour"]');
+    t.assert(card.left >= 0 && card.right <= 375 && card.top >= 0 && card.bottom <= 812, `at 375 px the stop ${i + 1} card is off screen: ${JSON.stringify(card)}`);
+    const el = await onScreen(target);
+    t.assert(el.bottom > 0 && el.top < 812, `at 375 px the stop ${i + 1} element ${target} is off screen: ${JSON.stringify(el)}`);
+    if (i === 0) await t.screenshot('tour-stop1-375');
+    if (i === 2) await t.screenshot('tour-stop3-375');
+    if (i === 4) await t.screenshot('tour-stop5-375');
+    if (i < TOUR_STOPS.length - 1) await t.click('tour-next');
+  }
+  t.assert(NARROW_TARGETS.menu === '[data-testid="mba-dock"]' && NARROW_TARGETS.more === '[data-testid="dock-more"]', 'at 375 px the menu stops are the phone dock');
+  await t.screenshot('tour-stop6-375');
   await page.keyboard.press('Escape');
   await t.settle();
   await page.setViewport({ width: 1440, height: 900, deviceScaleFactor: 1 });

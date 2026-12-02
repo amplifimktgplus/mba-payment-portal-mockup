@@ -135,10 +135,11 @@ function targetOf(stop) {
   return document.querySelector((narrow && NARROW_TARGETS[stop.id]) || stop.target);
 }
 
-/** The bottom edge of the sticky chrome (banner, header, top bar) that covers the page as it scrolls. */
+/** The bottom edge of the pinned chrome (banner, header, top bar) that covers the page as it scrolls.
+ *  At 720 px and below only the DEMO banner is pinned (integration.css); the header and top bar scroll. */
 function chromeBottom() {
   let bottom = 0;
-  for (const q of ['.shell-top', '.mtop']) {
+  for (const q of ['.shell-top', '.shell-top > .banner', '.mtop']) {
     const n = document.querySelector(q);
     if (!n) continue;
     const pos = getComputedStyle(n).position;
@@ -147,9 +148,20 @@ function chromeBottom() {
   return bottom;
 }
 
-/** Scrolls the page (instantly) so a stop's element sits clear of the sticky chrome, when it can. */
+/** True when the element sits in chrome that stays on screen (a sticky or fixed ancestor-or-self). */
+function pinned(el) {
+  for (let n = el; n && n !== document.body; n = n.parentElement) {
+    const pos = getComputedStyle(n).position;
+    if (pos === 'sticky' || pos === 'fixed') return true;
+  }
+  return false;
+}
+
+/** Scrolls the page (instantly) so a stop's element sits clear of the pinned chrome, when it can.
+ *  Task 12: pinned chrome is never scrolled to; on a phone the top bar (Search, Viewing as) is not
+ *  pinned, so after the first stops scroll down it is brought back on screen like any element. */
 function bringIntoView(el) {
-  if (el.closest('.mtop, .mnav, .mdock, .shell-top')) return; // chrome is always on screen
+  if (pinned(el)) return;
   const r = el.getBoundingClientRect();
   const top = chromeBottom() + 16;
   const bottom = window.innerHeight - 16;
