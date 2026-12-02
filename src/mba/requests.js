@@ -6,6 +6,7 @@
 // Expire now (demo) → request Expired → installment Overdue → replacement request.
 // Domain logic lives in src/core (actions/selectors); this file only renders and dispatches.
 // V2 Task 4 (design C13): V1's Midnight-only count-up figures, method marks and QR plate are dropped.
+// V2 Task 6 (design C6): the view says "payment plan" and "Payment" (V1: arrangement, transaction).
 import { renderMbaLayout } from './layout.js';
 import { homeFilter, filterChip, listCount, listFilterRow } from './home.js';
 import { ATTENTION, unopenedRequests } from '../core/home.js';
@@ -137,7 +138,7 @@ function renderList(ctx, query) {
     pageHeader({
       eyebrow: 'Collections',
       title: 'Payment requests',
-      subtitle: 'One request per installment due (MBA-REQ). The borrower always pays through the arrangement’s single link and QR, so a request never has a link of its own.',
+      subtitle: 'One request per installment due (MBA-REQ). The borrower always pays through the payment plan’s single link and QR, so a request never has a link of its own.',
     }),
     h('div', { class: 'grid-4 rq-kpis' },
       kpi({ label: 'Open requests', value: openCount.toLocaleString('en-US'), sub: `${formatPHP(openAmount)} awaiting payment`, tone: 'info', icon: 'requests', testid: 'rq-kpi-open' }),
@@ -188,8 +189,8 @@ function renderList(ctx, query) {
 function requestHistory(ctx, state, r) {
   const { formatPHP, humanize } = ctx.kit;
   const items = [{ at: r.createdAt, title: 'Request created', detail: r.replacesId ? `Replacement for ${r.replacesId} (expired) · ${formatPHP(r.amount)}` : `For installment ${state.installments[r.installmentId]?.seq} · ${formatPHP(r.amount)}`, tone: 'info' }];
-  for (const d of r.deliveries || []) items.push({ at: d.at, title: `Arrangement link sent by ${CHANNEL[d.channel]}`, detail: `To ${d.to} · by ${humanize(d.by)}`, tone: 'info' });
-  if (r.openedAt) items.push({ at: r.openedAt, title: 'Opened by the borrower', detail: 'Through the arrangement link', tone: 'info' });
+  for (const d of r.deliveries || []) items.push({ at: d.at, title: `Payment plan link sent by ${CHANNEL[d.channel]}`, detail: `To ${d.to} · by ${humanize(d.by)}`, tone: 'info' });
+  if (r.openedAt) items.push({ at: r.openedAt, title: 'Opened by the borrower', detail: 'Through the payment plan link', tone: 'info' });
   for (const a of vals(state.attempts)) {
     if (a.requestId !== r.id) continue;
     items.push({ at: a.createdAt, title: `Checkout ${a.id} started`, detail: `${a.method || 'Method not chosen'} · now ${humanize(a.status)}`, tone: a.status === 'paid' ? 'ok' : a.status === 'failed' ? 'danger' : a.status === 'pending' ? 'warn' : 'neutral' });
@@ -207,7 +208,7 @@ function openResendModal(ctx, r) {
   const acc = state.accounts[r.accountId];
   const ui = { channel: acc?.borrower?.email ? 'email' : 'sms', error: null };
   const m = modal({
-    title: 'Resend the arrangement link',
+    title: 'Resend the payment plan link',
     eyebrow: r.id,
     testid: 'resend-modal',
     body: () => draw(),
@@ -223,14 +224,14 @@ function openResendModal(ctx, r) {
             return;
           }
           api.close();
-          toast(`Arrangement link sent by ${CHANNEL[ui.channel]} to ${res.to}. Logged on ${res.requestId}.`, { kind: 'ok', testid: 'resend-toast' });
+          toast(`Payment plan link sent by ${CHANNEL[ui.channel]} to ${res.to}. Logged on ${res.requestId}.`, { kind: 'ok', testid: 'resend-toast' });
         },
       }),
     ],
   });
   function draw() {
     return h('div', { class: 'stack rq-resend' },
-      h('p', {}, 'The borrower receives the same link and QR as before — they belong to the arrangement. The message names no creditor and no amount.'),
+      h('p', {}, 'The borrower receives the same link and QR as before — they belong to the payment plan. The message names no creditor and no amount.'),
       segmented({
         label: 'Channel', value: ui.channel, testid: 'resend-channel',
         items: [
@@ -282,7 +283,7 @@ function renderDetail(ctx, id) {
       variant: 'danger', icon: 'x', testid: 'cancel-request',
       onClick: () => confirmDialog({
         title: `Cancel ${r.id}?`,
-        message: 'The request closes and any unfinished checkout on it is cancelled. The arrangement link stays valid. Create or send a new request when the borrower should pay again.',
+        message: 'The request closes and any unfinished checkout on it is cancelled. The payment plan link stays valid. Create or send a new request when the borrower should pay again.',
         confirmLabel: 'Cancel request', cancelLabel: 'Keep request', variant: 'danger', testid: 'cancel-confirm',
         onConfirm: () => {
           const res = ctx.actions.cancelRequest(ctx.store, r.id);
@@ -299,7 +300,7 @@ function renderDetail(ctx, id) {
     chain = notice(h('span', {}, 'This request expired, so installment ', String(inst?.seq ?? ''), ' became overdue and ', link(r.replacedById, `#/m/requests/${r.replacedById}`, { cls: 'mono', testid: 'replacement-link' }), ` was created for the same ${formatPHP(r.amount)}${nr ? ` (now ${humanize(nr.status).toLowerCase()})` : ''}. The borrower’s link still works and shows the overdue amount.`),
       { tone: 'info', title: 'Replaced', testid: 'replacement-notice' });
   } else if (r.replacesId) {
-    chain = notice(h('span', {}, 'Created because ', link(r.replacesId, `#/m/requests/${r.replacesId}`, { cls: 'mono', testid: 'replaces-link' }), ' expired. The installment is overdue, and the amount stays payable through the same arrangement link.'),
+    chain = notice(h('span', {}, 'Created because ', link(r.replacesId, `#/m/requests/${r.replacesId}`, { cls: 'mono', testid: 'replaces-link' }), ' expired. The installment is overdue, and the amount stays payable through the same payment plan link.'),
       { tone: 'warn', title: 'Overdue replacement', testid: 'replaces-notice' });
   }
 
@@ -318,20 +319,20 @@ function renderDetail(ctx, id) {
         ['Expires', h('span', { class: 'num' }, fmtDateTime(r.expiresAt))],
         ['Borrower', acc ? link(`${borrowerName(acc)} · ${acc.ref}`, `#/m/accounts/${acc.id}`, { testid: 'rq-account-link' }) : '—'],
         ['Creditor', creditor?.name || '—'],
-        ['Arrangement', arr ? link(`${ctx.format.arrangementRef(arr.id)} · version ${arr.version}`, `#/m/arrangements/${arr.id}`, { testid: 'rq-arr-link' }) : '—'],
+        ['Payment plan', arr ? link(`${ctx.format.arrangementRef(arr.id)} · version ${arr.version}`, `#/m/arrangements/${arr.id}`, { testid: 'rq-arr-link' }) : '—'],
         ['Created', h('span', { class: 'num' }, fmtDateTime(r.createdAt))],
       ], { cols: 2 }),
     }),
     card({
       title: 'Delivery',
-      eyebrow: 'Delivered via arrangement link',
+      eyebrow: 'Delivered through the payment plan link',
       testid: 'rq-delivery',
       body: [
         h('div', { class: 'rq-link' },
           qr,
           h('div', { class: 'rq-link-text' },
-            h('p', { class: 'rq-link-lead' }, 'The link and QR belong to the arrangement, not to this request. Every request on this arrangement — including overdue replacements — is paid through the same link.'),
-            url ? h('div', { class: 'rq-url mono', testid: 'rq-url' }, url) : h('div', { class: 'muted' }, 'No link has been issued for this arrangement yet.'),
+            h('p', { class: 'rq-link-lead' }, 'The link and QR belong to the payment plan, not to this request. Every request on this payment plan — including overdue replacements — is paid through the same link.'),
+            url ? h('div', { class: 'rq-url mono', testid: 'rq-url' }, url) : h('div', { class: 'muted' }, 'No link has been issued for this payment plan yet.'),
             token ? h('div', { class: 'qline' }, h('span', { class: 'muted rq-small' }, 'Link status'), chip(token.status, { size: 'sm', testid: 'rq-token-status' }), tag('Demo domain — scanning never reaches a live site', { tone: 'neutral' })) : null)),
         h('h3', { class: 'rq-subhead' }, 'Delivery log'),
         deliveryRows.length
@@ -344,7 +345,7 @@ function renderDetail(ctx, id) {
               { key: 'by', label: 'By', render: (d) => humanize(d.by) },
             ],
           })
-          : emptyState(isOpen ? 'Not sent yet. Use Resend link, or send it from the account.' : 'This request was never sent.', { testid: 'rq-deliveries-empty' }),
+          : emptyState(isOpen ? 'Not sent yet. Use Resend link, or send it from the borrower’s page.' : 'This request was never sent.', { testid: 'rq-deliveries-empty' }),
       ],
     }),
     card({
@@ -358,7 +359,7 @@ function renderDetail(ctx, id) {
         rowTestid: (a) => `rq-attempt-${a.id}`,
         onRowClick: (a) => ctx.router.go(`#/m/transactions/${a.id}`),
         columns: [
-          { key: 'id', label: 'Transaction', render: (a) => link(a.id, `#/m/transactions/${a.id}`, { cls: 'mono' }) },
+          { key: 'id', label: 'Payment', render: (a) => link(a.id, `#/m/transactions/${a.id}`, { cls: 'mono' }) },
           { key: 'method', label: 'Method' },
           { key: 'amount', label: 'Amount', align: 'right', render: (a) => kit.money(a.amount) },
           { key: 'createdAt', label: 'Started', render: (a) => h('span', { class: 'num' }, fmtDateTime(a.createdAt)) },

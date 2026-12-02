@@ -1,4 +1,5 @@
-// Arrangements (MBA view) — plan Task 8, D§7.5, V3 §7.
+// Arrangements (MBA view) — plan Task 8, D§7.5, V3 §7. V2 Task 6 (design C6): the view says
+// "Payment plan(s)" and "Borrower"; routes, testids, ids and MBA-ARR references are unchanged.
 // List by status · detail (schedule, attachments, versions, approval history) · create form with a
 // live schedule preview · Approve / Reject / Revise / Cancel / Submit through permBtn (C7).
 // Domain logic only through ctx.actions / ctx.selectors; DOM only through ctx.kit.
@@ -122,7 +123,7 @@ function listPage(ctx, query = {}) {
     testid: 'arr-filter',
     values: { q: ui.q, portfolioId: ui.portfolioId },
     fields: [
-      { type: 'text', name: 'q', label: 'Search', placeholder: 'Borrower, reference or arrangement ID', wide: true },
+      { type: 'text', name: 'q', label: 'Search', placeholder: 'Borrower, reference or payment plan ID', wide: true },
       { type: 'select', name: 'portfolioId', label: 'Portfolio', allLabel: 'All portfolios', options: Object.values(s.portfolios).map((p) => ({ value: p.id, label: p.name })) },
     ],
     onApply: (v) => { ui.q = v.q; ui.portfolioId = v.portfolioId; ctx.rerender(); },
@@ -130,13 +131,13 @@ function listPage(ctx, query = {}) {
   });
 
   const tbl = k.table({
-    testid: 'arr-table', stateKey: 'arr.list', caption: 'Arrangements',
+    testid: 'arr-table', stateKey: 'arr.list', caption: 'Payment plans',
     rows,
     rowTestid: (r) => `arr-row-${r.id}`,
     onRowClick: (r) => ctx.router.go(`#/m/arrangements/${r.id}`),
-    empty: 'No arrangements match these filters.',
+    empty: 'No payment plans match these filters.',
     columns: [
-      { key: 'id', label: 'Arrangement', render: (r) => h('span', { class: 'arr-idcell' }, h('a', { href: `#/m/arrangements/${r.id}`, class: 'arr-id' }, ctx.format.arrangementRef(r.id)), r.version > 1 ? k.tag(`v${r.version}`, { tone: 'info' }) : null) },
+      { key: 'id', label: 'Payment plan', render: (r) => h('span', { class: 'arr-idcell' }, h('a', { href: `#/m/arrangements/${r.id}`, class: 'arr-id' }, ctx.format.arrangementRef(r.id)), r.version > 1 ? k.tag(`v${r.version}`, { tone: 'info' }) : null) },
       { key: 'name', label: 'Borrower', render: (r) => h('div', { class: 'cell-2' }, h('strong', {}, r.name), h('span', { class: 'cell-sub num' }, r.ref)) },
       { key: 'portfolio', label: 'Portfolio' },
       { key: 'total', label: 'Total', align: 'right', render: (r) => k.money(r.total) },
@@ -159,9 +160,9 @@ function listPage(ctx, query = {}) {
   return h('div', { class: 'page page-arrangements' },
     k.pageHeader({
       eyebrow: 'Collections',
-      title: 'Arrangements',
+      title: 'Payment plans',
       subtitle: 'Payment plans agreed with borrowers: equal monthly installments, approval by a Supervisor, and every version kept.',
-      actions: k.permBtn(ctx, 'arrangement.draft', 'New arrangement', { variant: 'primary', icon: 'plus', testid: 'arr-new', onClick: () => ctx.router.go('#/m/arrangements/new') }),
+      actions: k.permBtn(ctx, 'arrangement.draft', 'New payment plan', { variant: 'primary', icon: 'plus', testid: 'arr-new', onClick: () => ctx.router.go('#/m/arrangements/new') }),
     }),
     tiles,
     filters,
@@ -223,21 +224,21 @@ function createPage(ctx, query) {
   const acc = accountId ? s.accounts[accountId] : null;
 
   const head = k.pageHeader({
-    crumbs: [{ label: 'Arrangements', href: '#/m/arrangements' }, { label: 'New arrangement' }],
+    crumbs: [{ label: 'Payment plans', href: '#/m/arrangements' }, { label: 'New payment plan' }],
     eyebrow: 'Collections',
-    title: 'New arrangement',
+    title: 'New payment plan',
     subtitle: 'Equal monthly installments; the schedule is generated for you and always adds up to the agreed total.',
   });
 
   // Account picker (when opened without ?account=).
   const eligible = eligibleAccounts(ctx, s);
   const picker = k.field({
-    label: 'Account',
-    hint: `${eligible.length} accounts can take a new arrangement (no plan in progress, not disputed or closed).`,
+    label: 'Borrower',
+    hint: `${eligible.length} borrowers can take a new payment plan (no plan in progress, not disputed or closed).`,
     control: k.select({
       testid: 'arr-new-account',
       value: acc ? accountId : '',
-      options: [{ value: '', label: 'Choose an account…' }, ...(acc && !eligible.includes(acc) ? [{ value: acc.id, label: `${k.borrowerName(acc)} · ${acc.ref}` }] : []),
+      options: [{ value: '', label: 'Choose a borrower…' }, ...(acc && !eligible.includes(acc) ? [{ value: acc.id, label: `${k.borrowerName(acc)} · ${acc.ref}` }] : []),
         ...eligible.map((a) => ({ value: a.id, label: `${k.borrowerName(a)} · ${a.ref} · ${s.portfolios[a.portfolioId]?.name ?? ''}` }))],
       on: { change: (e) => { if (e.target.value) ctx.router.go(`#/m/arrangements/new?account=${encodeURIComponent(e.target.value)}`); } },
     }),
@@ -246,8 +247,8 @@ function createPage(ctx, query) {
   if (!acc) {
     return h('div', { class: 'page page-arrangements' }, head,
       k.card({
-        title: 'Choose the account', eyebrow: 'Step 1',
-        body: [accountId ? k.notice(`No account with ID ${accountId}.`, { tone: 'warn' }) : null, h('div', { class: 'arr-picker' }, picker)],
+        title: 'Choose the borrower', eyebrow: 'Step 1',
+        body: [accountId ? k.notice(`No borrower with ID ${accountId}.`, { tone: 'warn' }) : null, h('div', { class: 'arr-picker' }, picker)],
       }));
   }
 
@@ -256,8 +257,8 @@ function createPage(ctx, query) {
   const cr = s.creditors[acc.creditorId];
   const cur = ctx.selectors.currentArrangement(s, acc.id);
   const accountCard = k.card({
-    title: k.borrowerName(acc), eyebrow: 'Account', testid: 'arr-new-accountcard',
-    actions: k.link('Open account', `#/m/accounts/${acc.id}`, { testid: 'arr-new-open-account' }),
+    title: k.borrowerName(acc), eyebrow: 'Borrower', testid: 'arr-new-accountcard',
+    actions: k.link('Open borrower', `#/m/accounts/${acc.id}`, { testid: 'arr-new-open-account' }),
     body: k.dl([
       ['Reference', h('span', { class: 'num' }, acc.ref)],
       ['Status', k.chip(acc.status)],
@@ -274,15 +275,15 @@ function createPage(ctx, query) {
   });
 
   let blocker = null;
-  if (CLOSED_ACCOUNT.includes(acc.status)) blocker = k.notice('This account is closed, so it cannot take a new arrangement.', { tone: 'neutral', title: 'Account closed', testid: 'arr-new-blocked' });
-  else if (acc.status === 'disputed') blocker = k.notice('The borrower disputes this debt. Collection is paused until a Supervisor resolves the dispute (V3 §6).', { tone: 'warn', title: 'Account disputed', testid: 'arr-new-blocked' });
+  if (CLOSED_ACCOUNT.includes(acc.status)) blocker = k.notice('This loan is closed, so it cannot take a new payment plan.', { tone: 'neutral', title: 'Loan closed', testid: 'arr-new-blocked' });
+  else if (acc.status === 'disputed') blocker = k.notice('The borrower disputes this debt. Collection is paused until a Supervisor resolves the dispute (V3 §6).', { tone: 'warn', title: 'Debt disputed', testid: 'arr-new-blocked' });
   else if (cur && IN_PROGRESS.includes(cur.status)) {
-    blocker = k.notice(h('span', {}, 'This account already has an arrangement in progress. To change the terms, revise it instead. ', k.link(`Open ${ctx.format.arrangementRef(cur.id)}`, `#/m/arrangements/${cur.id}`, { testid: 'arr-new-existing' })),
-      { tone: 'info', title: 'Arrangement in progress', testid: 'arr-new-blocked' });
+    blocker = k.notice(h('span', {}, 'This borrower already has a payment plan in progress. To change the terms, revise it instead. ', k.link(`Open ${ctx.format.arrangementRef(cur.id)}`, `#/m/arrangements/${cur.id}`, { testid: 'arr-new-existing' })),
+      { tone: 'info', title: 'Payment plan in progress', testid: 'arr-new-blocked' });
   }
   if (blocker) {
     return h('div', { class: 'page page-arrangements' }, head,
-      h('div', { class: 'arr-layout' }, h('div', { class: 'stack' }, blocker, k.card({ title: 'Choose another account', body: h('div', { class: 'arr-picker' }, picker) })), accountCard));
+      h('div', { class: 'arr-layout' }, h('div', { class: 'stack' }, blocker, k.card({ title: 'Choose another borrower', body: h('div', { class: 'arr-picker' }, picker) })), accountCard));
   }
 
   const f = k.memo(`arr.new.${acc.id}`, () => ({ total: pesosInput(bal.current > 0 ? bal.current : acc.placedBalance), count: '6', firstDue: ctx.clock.addDays(ctx.clock.DEMO_TODAY, 14).slice(0, 10), error: null }));
@@ -298,7 +299,7 @@ function createPage(ctx, query) {
   const dueIn = k.input({ type: 'date', testid: 'arr-new-firstdue', value: f.firstDue, attrs: { min: ctx.clock.DEMO_TODAY }, on: bind('firstDue') });
   const freq = k.select({ testid: 'arr-new-frequency', value: 'monthly', options: [{ value: 'monthly', label: 'Monthly' }], disabled: true });
 
-  const submitLabel = role === 'agent' ? 'Submit for approval' : 'Create arrangement';
+  const submitLabel = role === 'agent' ? 'Submit for approval' : 'Set up a payment plan';
   const submit = k.permBtn(ctx, 'arrangement.draft', submitLabel, {
     variant: 'primary', icon: 'check', testid: 'arr-create-submit',
     onClick: () => {
@@ -309,14 +310,14 @@ function createPage(ctx, query) {
         return;
       }
       f.error = null;
-      k.toast(res.status === 'pending_approval' ? 'Arrangement sent to a Supervisor for approval.' : 'Arrangement active. The borrower link and the first payment request are ready.', { kind: 'ok', testid: 'arr-toast' });
+      k.toast(res.status === 'pending_approval' ? 'Payment plan sent to a Supervisor for approval.' : 'Payment plan active. The borrower link and the first payment request are ready.', { kind: 'ok', testid: 'arr-toast' });
       ctx.router.go(`#/m/arrangements/${res.arrangementId}`);
     },
   });
 
   const routeNote = role === 'agent'
     ? k.notice('As an Agent, this goes to a Supervisor for approval before the borrower can pay. Whether approval is always needed is open: Q-09.', { tone: 'brand', title: 'Needs approval', testid: 'arr-new-route' })
-    : k.notice('As Admin or Supervisor, the arrangement activates now: the borrower link and the first payment request are created.', { tone: 'info', title: 'Activates on create', testid: 'arr-new-route' });
+    : k.notice('As Admin or Supervisor, the payment plan activates now: the borrower link and the first payment request are created.', { tone: 'info', title: 'Activates on create', testid: 'arr-new-route' });
 
   const form = k.card({
     title: 'Terms', eyebrow: 'Step 2',
@@ -335,7 +336,7 @@ function createPage(ctx, query) {
   return h('div', { class: 'page page-arrangements' }, head,
     h('div', { class: 'arr-layout' },
       h('div', { class: 'stack' }, form, k.card({ title: 'Schedule preview', eyebrow: 'Live', body: previewSlot })),
-      h('div', { class: 'stack' }, accountCard, k.card({ title: 'Choose another account', body: h('div', { class: 'arr-picker' }, picker) }))));
+      h('div', { class: 'stack' }, accountCard, k.card({ title: 'Choose another borrower', body: h('div', { class: 'arr-picker' }, picker) }))));
 }
 
 // ------------------------------------------------------------------------------------------
@@ -348,8 +349,8 @@ function detailPage(ctx, id) {
   const a = s.arrangements[id];
   if (!a) {
     return h('div', { class: 'page page-arrangements' },
-      k.pageHeader({ crumbs: [{ label: 'Arrangements', href: '#/m/arrangements' }, { label: id }], eyebrow: 'Collections', title: 'Arrangement not found' }),
-      k.card({ body: k.emptyState(`There is no arrangement with ID ${id}. It may have been removed by Reset demo.`, { title: 'Not found', action: k.btn('All arrangements', { variant: 'primary', onClick: () => ctx.router.go('#/m/arrangements') }) }) }));
+      k.pageHeader({ crumbs: [{ label: 'Payment plans', href: '#/m/arrangements' }, { label: id }], eyebrow: 'Collections', title: 'Payment plan not found' }),
+      k.card({ body: k.emptyState(`There is no payment plan with ID ${id}. It may have been removed by Reset demo.`, { title: 'Not found', action: k.btn('All payment plans', { variant: 'primary', onClick: () => ctx.router.go('#/m/arrangements') }) }) }));
   }
   const acc = s.accounts[a.accountId];
   const pf = s.portfolios[acc?.portfolioId];
@@ -365,15 +366,15 @@ function detailPage(ctx, id) {
   const acts = [];
   if (a.status === 'draft') acts.push(k.permBtn(ctx, 'arrangement.draft', 'Submit for approval', { variant: 'primary', icon: 'arrowRight', testid: 'arr-submit', onClick: () => run(ctx, () => ctx.actions.submitArrangement(ctx.store, a.id), 'Sent to a Supervisor for approval.') }));
   if (a.status === 'pending_approval') {
-    acts.push(k.permBtn(ctx, 'arrangement.approve', 'Approve', { variant: 'primary', icon: 'check', testid: 'arr-approve', onClick: () => run(ctx, () => ctx.actions.approveArrangement(ctx.store, a.id), 'Arrangement approved. The borrower link and first payment request are ready.') }));
+    acts.push(k.permBtn(ctx, 'arrangement.approve', 'Approve', { variant: 'primary', icon: 'check', testid: 'arr-approve', onClick: () => run(ctx, () => ctx.actions.approveArrangement(ctx.store, a.id), 'Payment plan approved. The borrower link and first payment request are ready.') }));
     acts.push(k.permBtn(ctx, 'arrangement.approve', 'Reject', { variant: 'secondary', icon: 'x', testid: 'arr-reject', onClick: () => openReject(ctx, a) }));
   }
   if (['active', 'partially_paid', 'defaulted'].includes(a.status)) acts.push(k.permBtn(ctx, 'arrangement.revise', 'Revise', { variant: 'primary', icon: 'refresh', testid: 'arr-revise', onClick: () => openRevise(ctx, a) }));
-  if (['draft', 'pending_approval', 'active', 'partially_paid', 'defaulted'].includes(a.status)) acts.push(k.permBtn(ctx, 'arrangement.cancel', 'Cancel arrangement', { variant: 'danger', testid: 'arr-cancel', onClick: () => openCancel(ctx, a) }));
+  if (['draft', 'pending_approval', 'active', 'partially_paid', 'defaulted'].includes(a.status)) acts.push(k.permBtn(ctx, 'arrangement.cancel', 'Cancel payment plan', { variant: 'danger', testid: 'arr-cancel', onClick: () => openCancel(ctx, a) }));
 
   const head = k.pageHeader({
-    crumbs: [{ label: 'Arrangements', href: '#/m/arrangements' }, { label: ctx.format.arrangementRef(a.id) }],
-    eyebrow: `Arrangement ${ctx.format.arrangementRef(a.id)} · version ${a.version}`,
+    crumbs: [{ label: 'Payment plans', href: '#/m/arrangements' }, { label: ctx.format.arrangementRef(a.id) }],
+    eyebrow: `Payment plan ${ctx.format.arrangementRef(a.id)} · version ${a.version}`,
     title: k.borrowerName(acc),
     subtitle: [acc?.ref, cr?.name, pf?.name].filter(Boolean).join(' · '),
     meta: [k.chip(a.status, { testid: 'arr-status', size: 'lg' }), token ? k.chip(token.status, { label: `Link ${token.status}`, testid: 'arr-link-status' }) : k.tag('No link yet', { tone: 'neutral' })],
@@ -382,14 +383,14 @@ function detailPage(ctx, id) {
 
   // ---- status notices ----
   let statusNote = null;
-  if (a.status === 'pending_approval') statusNote = k.notice('This plan is waiting for a Supervisor. The borrower cannot pay until it is approved. An agent cannot approve their own arrangement (C7).', { tone: 'brand', title: 'Pending approval', testid: 'arr-note' });
+  if (a.status === 'pending_approval') statusNote = k.notice('This plan is waiting for a Supervisor. The borrower cannot pay until it is approved. An agent cannot approve their own payment plan (C7).', { tone: 'brand', title: 'Pending approval', testid: 'arr-note' });
   else if (a.status === 'draft') {
     const rej = [...(a.history || [])].reverse().find((x) => x.action === 'rejected');
     statusNote = k.notice(rej ? `Returned by ${who(ctx, s, rej.by)}: “${rej.note}”. Adjust the terms with the borrower, then submit again.` : 'Draft — not yet submitted for approval.', { tone: rej ? 'warn' : 'neutral', title: 'Draft', testid: 'arr-note' });
   } else if (a.status === 'superseded' && latest) statusNote = k.notice(h('span', {}, 'A newer version replaced this one. Payments made carried over. ', k.link(`Open current version (v${latest.version})`, `#/m/arrangements/${latest.id}`, { testid: 'arr-latest' })), { tone: 'neutral', title: 'Superseded', testid: 'arr-note' });
   else if (a.status === 'cancelled') statusNote = k.notice('Cancelled: the borrower link was revoked and open requests were cancelled. Payments already made stay posted.', { tone: 'neutral', title: 'Cancelled', testid: 'arr-note' });
-  else if (a.status === 'defaulted') statusNote = k.notice('Two installments were missed, so this plan defaulted and the account went back to the agent queue (V3 §12). A Supervisor can revise it.', { tone: 'danger', title: 'Defaulted', testid: 'arr-note' });
-  else if (a.status === 'completed') statusNote = k.notice('Every installment is verified as paid. The account is settled.', { tone: 'ok', title: 'Completed', testid: 'arr-note' });
+  else if (a.status === 'defaulted') statusNote = k.notice('Two installments were missed, so this plan defaulted and the borrower went back to the agent queue (V3 §12). A Supervisor can revise it.', { tone: 'danger', title: 'Defaulted', testid: 'arr-note' });
+  else if (a.status === 'completed') statusNote = k.notice('Every installment is verified as paid. The loan is settled.', { tone: 'ok', title: 'Completed', testid: 'arr-note' });
 
   // ---- summary ----
   const summary = k.card({
@@ -477,7 +478,7 @@ function detailPage(ctx, id) {
   const terms = k.card({
     title: 'Terms', eyebrow: 'Record', testid: 'arr-terms',
     body: k.dl([
-      ['Account', acc ? k.link(`${k.borrowerName(acc)} · ${acc.ref}`, `#/m/accounts/${acc.id}`, { testid: 'arr-account-link' }) : '—'],
+      ['Borrower', acc ? k.link(`${k.borrowerName(acc)} · ${acc.ref}`, `#/m/accounts/${acc.id}`, { testid: 'arr-account-link' }) : '—'],
       ['Creditor', cr ? k.link(cr.name, `#/m/creditors/${cr.id}`) : '—'],
       ['Portfolio', pf ? k.link(pf.name, `#/m/portfolios/${pf.id}`) : '—'],
       ['Plan', `${a.count} × monthly, from ${k.fmtDate(a.firstDue)}`],
@@ -528,7 +529,7 @@ function openReject(ctx, a) {
   const reason = k.textarea({ testid: 'arr-reject-reason', rows: 3, placeholder: 'e.g. First due date is before the borrower’s payday — move it to the 15th.' });
   const errSlot = h('div', {});
   k.modal({
-    title: 'Reject arrangement', eyebrow: ctx.format.arrangementRef(a.id), testid: 'arr-reject-modal', size: 'sm',
+    title: 'Reject payment plan', eyebrow: ctx.format.arrangementRef(a.id), testid: 'arr-reject-modal', size: 'sm',
     body: [h('p', {}, 'The plan goes back to the agent as a draft. Tell them what to change.'), k.field({ label: 'Reason', control: reason, required: true }), errSlot],
     actions: (api) => [
       k.btn('Keep pending', { variant: 'ghost', onClick: () => api.close() }),
@@ -548,11 +549,11 @@ function openReject(ctx, a) {
 
 function openCancel(ctx, a) {
   ctx.kit.confirmDialog({
-    title: 'Cancel this arrangement?',
+    title: 'Cancel this payment plan?',
     testid: 'arr-cancel-confirm',
     message: 'The borrower’s link stops working and open payment requests are cancelled. Payments already made stay posted. This cannot be undone.',
-    confirmLabel: 'Cancel arrangement', cancelLabel: 'Keep it', variant: 'danger',
-    onConfirm: () => run(ctx, () => ctx.actions.cancelArrangement(ctx.store, a.id), 'Arrangement cancelled. The borrower link is revoked.'),
+    confirmLabel: 'Cancel payment plan', cancelLabel: 'Keep it', variant: 'danger',
+    onConfirm: () => run(ctx, () => ctx.actions.cancelArrangement(ctx.store, a.id), 'Payment plan cancelled. The borrower link is revoked.'),
   });
 }
 
@@ -585,7 +586,7 @@ function openRevise(ctx, a) {
   const errSlot = h('div', {});
   draw();
   k.modal({
-    title: 'Revise arrangement', eyebrow: `${ctx.format.arrangementRef(a.id)} · v${a.version} → v${a.version + 1}`, testid: 'arr-revise-modal', size: 'lg',
+    title: 'Revise payment plan', eyebrow: `${ctx.format.arrangementRef(a.id)} · v${a.version} → v${a.version + 1}`, testid: 'arr-revise-modal', size: 'lg',
     body: [
       k.notice(`A new version is created and this one becomes Superseded. Open requests and any pending checkout are cancelled. ${paidInsts.length ? `${paidInsts.length} paid installment${paidInsts.length > 1 ? 's' : ''} (${k.formatPHP(paid)}) carry over. ` : ''}The borrower keeps the same link and sees the new amount.`, { tone: 'info', title: 'What changes' }),
       h('div', { class: 'arr-form-grid arr-form-grid-3' },

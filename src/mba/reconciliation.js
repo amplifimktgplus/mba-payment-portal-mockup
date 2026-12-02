@@ -214,7 +214,7 @@ function openPayout(ctx, po) {
       table({
         testid: 'payout-payments', pageSize: 8, dense: true,
         columns: [
-          { key: 'attemptId', label: 'Transaction', render: (p) => link(p.attemptId, `#/m/transactions/${p.attemptId}`, { cls: 'num recon-nw' }) },
+          { key: 'attemptId', label: 'Payment', render: (p) => link(p.attemptId, `#/m/transactions/${p.attemptId}`, { cls: 'num recon-nw' }) },
           { key: 'borrower', label: 'Borrower', sortValue: (p) => borrowerName(state.accounts[p.accountId]), render: (p) => borrowerName(state.accounts[p.accountId]) },
           { key: 'method', label: 'Method' },
           { key: 'paidAt', label: 'Verified', render: (p) => h('span', { class: 'recon-nw' }, fmtDate(p.paidAt)) },
@@ -259,11 +259,11 @@ function renderDetail(ctx, id) {
       dl([
         ['Exception', h('span', { class: 'num' }, e.id)],
         ['Raised', fmtDateTime(e.at)],
-        ['Transaction', r.attemptId ? link(r.attemptId, `#/m/transactions/${r.attemptId}`, { cls: 'num' }) : null],
+        ['Payment', r.attemptId ? link(r.attemptId, `#/m/transactions/${r.attemptId}`, { cls: 'num' }) : null],
         ['Platform payment', r.paymentId ? h('span', { class: 'num' }, r.paymentId) : null],
         ['Provider payment', r.providerPaymentId || pay && state.attempts[pay.attemptId]?.provider?.paymentId || null],
         ['Payout', r.payoutId ? h('span', { class: 'num' }, r.payoutId) : null],
-        ['Account', acc ? link(`${borrowerName(acc)} · ${acc.ref}`, `#/m/accounts/${acc.id}`) : null],
+        ['Borrower', acc ? link(`${borrowerName(acc)} · ${acc.ref}`, `#/m/accounts/${acc.id}`) : null],
         ['Creditor', acc ? state.creditors[acc.creditorId]?.name : null],
       ].filter((row) => row[1] !== null && row[1] !== undefined), { cols: 2 }),
     ],

@@ -164,14 +164,14 @@ function detailPage(ctx, id) {
     k.kpi({ label: 'Placed balance', value: v.money(st.placed), sub: 'Across all portfolios', tone: 'neutral', testid: 'cr-d-placed' }),
     k.kpi({ label: 'Collected to date', value: v.money(st.collected), sub: 'Verified, net of refunds', tone: 'ok', testid: 'cr-d-collected' }),
     k.kpi({ label: 'Recovery', value: v.pct(st.pct), sub: 'Collected ÷ placed', tone: 'info', testid: 'cr-d-recovery' }),
-    k.kpi({ label: 'Live arrangements', value: v.count(st.live), sub: 'Active or partially paid', tone: 'brand', testid: 'cr-d-live' }));
+    k.kpi({ label: 'Live payment plans', value: v.count(st.live), sub: 'Active or partially paid', tone: 'brand', testid: 'cr-d-live' }));
 
   return h('div', { class: 'page page-creditors', testid: 'cr-detail' },
     k.pageHeader({
       crumbs: [{ label: 'Creditors', href: '#/m/creditors' }, { label: c.name }],
       eyebrow: 'Creditor',
       title: c.name,
-      subtitle: `${st.portfolioCount} ${st.portfolioCount === 1 ? 'portfolio' : 'portfolios'} · ${st.accounts.toLocaleString('en-US')} accounts · ${st.live} live arrangements`,
+      subtitle: `${st.portfolioCount} ${st.portfolioCount === 1 ? 'portfolio' : 'portfolios'} · ${st.accounts.toLocaleString('en-US')} accounts · ${st.live} live payment plans`,
     }),
     kpis,
     h('div', { class: 'grid-2 cr-row' }, profile, commission),

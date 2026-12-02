@@ -8,6 +8,7 @@
 // proved by borrowerHappyPath).
 
 import { passWelcome } from './borrower-happyPath.mjs';
+import { openNav } from './smoke.mjs';
 
 const JUAN_REF = 'MBA-REF-2026-004821';
 // Screenshots show the screen, not the confirmation toasts stacked over it.
@@ -18,8 +19,8 @@ export default async function expireNow(page, t) {
   t.assert(open0.length === 1, `Juan should have exactly 1 open request, has ${open0}`);
   const reqId = open0[0];
 
-  // 1. MBA → Payment requests → search Juan's reference → open his request.
-  await t.click('nav-requests');
+  // 1. MBA → Payment requests (V2: under More tools) → search Juan's reference → open his request.
+  await openNav(page, t, 'requests');
   await t.waitUntil(() => window.location.hash === '#/m/requests');
   await t.type('rq-filter-q', JUAN_REF);
   await t.click('rq-filter-apply');
@@ -31,7 +32,7 @@ export default async function expireNow(page, t) {
   t.assert((await t.textOf('page-title')) === reqId, 'request title');
   t.assert((await t.textOf('rq-head-status')) === 'Created', `status ${await t.textOf('rq-head-status')}`);
   t.assert((await t.textOf('rq-amount')) === '₱2,500.00', `amount ${await t.textOf('rq-amount')}`);
-  t.assert((await t.text('[data-testid="rq-delivery"] .eyebrow')) === 'Delivered via arrangement link', 'delivery eyebrow');
+  t.assert((await t.text('[data-testid="rq-delivery"] .eyebrow')) === 'Delivered through the payment plan link', 'delivery eyebrow'); // V2 Task 6: plain names (design C6)
   const qrUrl = await page.$eval('[data-testid="rq-qr"]', (s) => s.getAttribute('data-qr-text'));
   t.assert(qrUrl === 'https://pay.example/t/hT7qPz2KmW9vXc4RbN8sLd', `QR encodes the arrangement link: ${qrUrl}`);
   await clearToasts(page);
@@ -91,7 +92,7 @@ export default async function expireNow(page, t) {
   await t.settle();
 
   // 4. List: the expired request sits right after its replacement, with "→ replaced by".
-  await t.click('nav-requests');
+  await openNav(page, t, 'requests');
   await t.waitFor(`rq-row-${reqId}`);
   t.assert((await t.textOf(`replaced-by-${reqId}`)) === `→ replaced by ${s1.repl}`, `replaced-by text: ${await t.textOf(`replaced-by-${reqId}`)}`);
   const order = await page.$$eval('[data-testid="rq-table"] tbody tr', (trs) => trs.map((tr) => tr.dataset.testid));

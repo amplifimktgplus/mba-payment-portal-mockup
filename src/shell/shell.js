@@ -84,7 +84,7 @@ function renderDrawer(ctx) {
     ],
     onChange: (v) => {
       ctx.actions.setPendingDelay(ctx.store, v);
-      toast(v === 'auto' ? 'Pending payments now resolve on their own after 8 seconds.' : 'Pending payments now wait until you resolve them in MBA view → Transactions.', { kind: 'info', testid: 'delay-toast' });
+      toast(v === 'auto' ? 'Pending payments now resolve on their own after 8 seconds.' : 'Pending payments now wait until you resolve them in MBA view → Payments.', { kind: 'info', testid: 'delay-toast' });
     },
   });
 

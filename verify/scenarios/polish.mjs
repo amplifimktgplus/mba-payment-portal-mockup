@@ -56,11 +56,11 @@ export default async function polish(page, t) {
     return page.$eval('[data-testid="send-link"]', (b) => ({ disabled: b.disabled, title: b.getAttribute('title') }));
   };
   const ben = await sendBtn('ac_ben');
-  t.assert(ben.disabled && ben.title === 'Arrangement defaulted: agree a new arrangement first', `Ben: ${JSON.stringify(ben)}`);
+  t.assert(ben.disabled && ben.title === 'Payment plan defaulted: agree a new payment plan first', `Ben: ${JSON.stringify(ben)}`);
   await t.screenshot('polish-account-ben-1440');
   const settledId = await t.state((s) => Object.values(s.accounts).find((a) => a.status === 'settled').id);
   const settled = await sendBtn(settledId);
-  t.assert(settled.disabled && settled.title === 'Nothing to collect: the arrangement is complete', `${settledId}: ${JSON.stringify(settled)}`);
+  t.assert(settled.disabled && settled.title === 'Nothing to collect: the payment plan is complete', `${settledId}: ${JSON.stringify(settled)}`);
   for (const id of ['ac_mark', 'ac_juan', 'ac_ana', 'ac_maria']) {
     const b = await sendBtn(id);
     t.assert(!b.disabled && !b.title, `${id} still needs a link, button must stay enabled: ${JSON.stringify(b)}`);
@@ -78,7 +78,7 @@ export default async function polish(page, t) {
   });
   t.assert((await t.state((s) => s.accounts.ac_ana.status)) === 'settled', 'Ana should be settled after her final payment');
   const ana = await sendBtn('ac_ana');
-  t.assert(ana.disabled && ana.title === 'Nothing to collect: the arrangement is complete', `Ana settled: ${JSON.stringify(ana)}`);
+  t.assert(ana.disabled && ana.title === 'Nothing to collect: the payment plan is complete', `Ana settled: ${JSON.stringify(ana)}`);
   t.assert(await page.$eval('[data-testid="revoke-link"]', (b) => !b.disabled), 'Revoke link is unchanged (Ana still has an active link)');
   await t.screenshot('polish-account-ana-settled-1440');
   t.log(`P2 disabled: ac_ben ("${ben.title}"), ${settledId} + ac_ana settled ("${ana.title}"); enabled: mark, juan, maria`);
@@ -107,7 +107,8 @@ export default async function polish(page, t) {
   // ------------------------------------------------------------------ P5 new arrangement shows MBA-ARR
   const head = await t.text('.page-arrangements');
   const wantNew = `MBA-ARR-${newId.slice(3).padStart(5, '0')}`;
-  t.assert(head.includes(`Arrangement ${wantNew} · version 1`.toUpperCase()) || head.includes(`Arrangement ${wantNew} · version 1`), `new arrangement eyebrow should show ${wantNew}`);
+  // V2 Task 6: the eyebrow says "Payment plan" (plain names, design C6).
+  t.assert(head.includes(`Payment plan ${wantNew} · version 1`.toUpperCase()) || head.includes(`Payment plan ${wantNew} · version 1`), `new arrangement eyebrow should show ${wantNew}`);
   t.assert(!RAW_ARR_ID.test(await bodyText()), `raw arrangement id on ${newId}: ${(await bodyText()).match(RAW_ARR_ID)}`);
   t.log(`P1/P5 created ${newId} (route kept) shown as ${wantNew}`);
 

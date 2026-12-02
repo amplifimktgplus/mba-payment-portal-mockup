@@ -1,4 +1,5 @@
-// Transactions (MBA view, plan Task 7, D§7.7).
+// Transactions (MBA view, plan Task 7, D§7.7). V2 Task 6 (design C6): the view calls them Payments
+// (V1: Transactions) and says "payment plan"; routes, testids and MBA-TXN ids are unchanged.
 // List of checkout attempts and payments (MBA-TXN-…). Detail: status timeline, simulated PayMongo
 // IDs (cs_test_… / pay_test_…), method, gross / fee / net ("Fee borne by MBA — Q-17") and the
 // simulated webhook log with every step ticked.
@@ -156,7 +157,7 @@ function openQuickView(ctx, id) {
         h('div', { class: 'mn-qv-method' }, a.method ? methodLine(ctx, a.method, { prefix: 'via ' }) : h('span', {}, 'No method chosen yet'))),
       dl([
         ['Borrower', acc ? link(borrowerName(acc), `#/m/accounts/${acc.id}`) : '—'],
-        ['Account reference', acc ? h('span', { class: 'num' }, acc.ref) : '—'],
+        ['MBA reference', acc ? h('span', { class: 'num' }, acc.ref) : '—'],
         ['Payment request', req ? link(req.id, `#/m/requests/${req.id}`, { cls: 'num' }) : '—'],
         ['Installment', inst ? `${inst.seq} of ${arr?.count ?? '—'} · due ${fmtDate(inst.dueDate)}` : '—'],
       ], { cols: 2, testid: 'tx-quick-meta' }),
@@ -185,11 +186,11 @@ function openQuickView(ctx, id) {
                 onClick: () => openDocViewer(ctx, f.id),
               }));
           }))
-          : h('p', { class: 'mn-qv-none' }, 'No contract or agreement is on file for this arrangement.')),
+          : h('p', { class: 'mn-qv-none' }, 'No contract or agreement is on file for this payment plan.')),
     ],
     actions: (api) => [
       btn('Close', { variant: 'secondary', testid: 'tx-quick-close', onClick: () => api.close() }),
-      btn('Open transaction', { variant: 'primary', iconRight: 'arrowRight', testid: 'tx-quick-open', onClick: () => { api.close(); ctx.router.go(`#/m/transactions/${id}`); } }),
+      btn('Open payment', { variant: 'primary', iconRight: 'arrowRight', testid: 'tx-quick-open', onClick: () => { api.close(); ctx.router.go(`#/m/transactions/${id}`); } }),
     ],
   });
   return m.open();
@@ -271,7 +272,7 @@ function renderList(ctx, query) {
   return h('div', { class: 'page page-transactions', testid: 'transactions-page' },
     pageHeader({
       eyebrow: 'Collections',
-      title: 'Transactions',
+      title: 'Payments',
       subtitle: 'Every checkout attempt and verified payment (MBA-TXN), with simulated PayMongo references. A payment counts only after the webhook is verified and posted once.',
     }),
     h('div', { class: 'grid-4 tx-kpis' },
@@ -294,19 +295,19 @@ function renderList(ctx, query) {
     homeChip ? listFilterRow(filterChip(ctx, { title: ATTENTION['pending-payments'].title, clearHref: '#/m/transactions', onClear: () => { f.status = ''; } }), listCount(rows.length, 'payment', 'payments')) : null,
     card({
       flush: true,
-      title: f.status ? `${statusLabel(kit, f.status)} transactions` : 'All transactions',
+      title: f.status ? `${statusLabel(kit, f.status)} payments` : 'All payments',
       actions: tag(`${rows.length.toLocaleString('en-US')} shown`, { tone: 'neutral' }),
       body: table({
         testid: 'tx-table',
         stateKey: 'transactions.list',
-        caption: 'Transactions',
+        caption: 'Payments',
         rows,
         rowTestid: (row) => `tx-row-${row.id}`,
         onRowClick: (row) => ctx.router.go(`#/m/transactions/${row.id}`),
-        empty: 'No transactions match these filters.',
+        empty: 'No payments match these filters.',
         columns: [
           {
-            key: 'id', label: 'Transaction',
+            key: 'id', label: 'Payment',
             // The eye button (quick view), then the id (opens the detail page).
             render: (row) => h('div', { class: 'mn-txid' }, quickBtn(ctx, row.id),
               link(row.id, `#/m/transactions/${row.id}`, { cls: 'mono', testid: `tx-link-${row.id}` })),
@@ -381,11 +382,11 @@ function renderDetail(ctx, id) {
   const { h, pageHeader, card, chip, tag, dl, link, btn, permBtn, timeline, notice, emptyState, toast, confirmDialog, formatPHP, fmtDate, fmtDateTime, borrowerName, humanize } = kit;
   const state = ctx.store.get();
   const a = state.attempts[id];
-  const crumbs = [{ label: 'Transactions', href: '#/m/transactions' }, { label: id }];
+  const crumbs = [{ label: 'Payments', href: '#/m/transactions' }, { label: id }];
   if (!a) {
     return h('div', { class: 'page page-transactions' },
-      pageHeader({ eyebrow: 'Transaction', title: 'Transaction not found', crumbs }),
-      card({ body: emptyState(`There is no transaction ${id} in the demo data.`, { action: link('Back to transactions', '#/m/transactions') }) }));
+      pageHeader({ eyebrow: 'Payment', title: 'Payment not found', crumbs }),
+      card({ body: emptyState(`There is no payment ${id} in the demo data.`, { action: link('Back to payments', '#/m/transactions') }) }));
   }
   const acc = state.accounts[a.accountId];
   const req = state.requests[a.requestId];
@@ -403,7 +404,7 @@ function renderDetail(ctx, id) {
     const res = ctx.actions.deliverWebhook(ctx.store, a.id, kind);
     if (!res.ok) { toast(res.message, { kind: 'warn', testid: 'simulate-toast' }); return; }
     if (kind === 'paid') {
-      toast(`Webhook ${res.eventId}: signature valid, not a duplicate, verified via API, posted once. ${name} ${formatPHP(a.amount)} is paid${res.completed ? ' and the arrangement is complete' : ''}.`, { kind: 'ok', title: 'Payment verified', testid: 'simulate-toast', duration: 7000 });
+      toast(`Webhook ${res.eventId}: signature valid, not a duplicate, verified via API, posted once. ${name} ${formatPHP(a.amount)} is paid${res.completed ? ' and the payment plan is complete' : ''}.`, { kind: 'ok', title: 'Payment verified', testid: 'simulate-toast', duration: 7000 });
     } else {
       toast(`Webhook ${res.eventId}: the attempt is marked Failed. No money was taken; the borrower can try again.`, { kind: 'warn', title: 'Payment failed', testid: 'simulate-toast', duration: 7000 });
     }
@@ -432,13 +433,13 @@ function renderDetail(ctx, id) {
       onClick: () => confirmDialog({
         title: `Refund ${formatPHP(pay.gross)} to ${name}?`,
         message: h('div', { class: 'stack tx-refund-msg' },
-          h('p', {}, `The payment on ${a.id} is reversed and installment ${inst?.seq ?? ''} is due again. If this was the final installment, the arrangement reopens and the account is no longer Settled.`),
+          h('p', {}, `The payment on ${a.id} is reversed and installment ${inst?.seq ?? ''} is due again. If this was the final installment, the payment plan reopens and the loan is no longer Settled.`),
           notice('In the real platform Finance requests the refund and an Admin approves it before PayMongo is called (proposed — Q-18). Here both steps happen at once.', { tone: 'info', title: 'Approval step simulated' })),
         confirmLabel: 'Refund payment', variant: 'danger', testid: 'refund-confirm',
         onConfirm: () => {
           const res = ctx.actions.refundPayment(ctx.store, pay.id);
           if (!res.ok) { toast(res.message, { kind: 'warn', testid: 'refund-toast' }); return; }
-          toast(res.reopened ? `Refunded. ${name}’s arrangement reopened and the account is no longer Settled.` : `Refunded ${formatPHP(pay.gross)}. Installment ${inst?.seq ?? ''} is due again.`, { kind: 'ok', title: 'Refund issued (simulated)', testid: 'refund-toast', duration: 7000 });
+          toast(res.reopened ? `Refunded. ${name}’s payment plan reopened and the loan is no longer Settled.` : `Refunded ${formatPHP(pay.gross)}. Installment ${inst?.seq ?? ''} is due again.`, { kind: 'ok', title: 'Refund issued (simulated)', testid: 'refund-toast', duration: 7000 });
         },
       }),
     }));
@@ -508,7 +509,7 @@ function renderDetail(ctx, id) {
       eyebrow: 'Attachments',
       testid: 'tx-attachments',
       actions: files.length ? tag(`${files.length} file${files.length === 1 ? '' : 's'}`, { tone: 'neutral' }) : null,
-      body: files.length ? docList(ctx, files) : emptyState('No contract or agreement is on file for this arrangement.', { testid: 'tx-attachments-empty', icon: 'file' }),
+      body: files.length ? docList(ctx, files) : emptyState('No contract or agreement is on file for this payment plan.', { testid: 'tx-attachments-empty', icon: 'file' }),
     }),
     card({ title: 'Reconciliation', testid: 'tx-recon', body: recon }),
     card({

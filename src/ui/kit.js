@@ -5,12 +5,12 @@
 
 import qrcode from 'qrcode-generator';
 import { can, deniedHint } from '../core/permissions.js';
-import { STATUS_TONE, humanize, maskMobile, maskEmail, maskTail, borrowerName } from '../core/format.js';
+import { STATUS_TONE, humanize, statusLabel, maskMobile, maskEmail, maskTail, borrowerName } from '../core/format.js';
 import { formatPHP } from '../core/money.js';
 import { fmtDate, fmtDateTime } from '../core/clock.js';
 import { icon } from './icons.js';
 
-export { maskMobile, maskEmail, maskTail, borrowerName, humanize, formatPHP, fmtDate, fmtDateTime, icon };
+export { maskMobile, maskEmail, maskTail, borrowerName, humanize, statusLabel, formatPHP, fmtDate, fmtDateTime, icon };
 
 let uid = 0;
 /** Unique DOM id with a readable prefix. */
@@ -174,7 +174,7 @@ export function chip(status, { label = null, tone = null, testid = null, size = 
   const t = tone || STATUS_TONE[status] || 'neutral';
   return h('span', { class: ['chip', `tone-${t}`, `chip-${size}`], testid, dataset: { status } },
     h('span', { class: 'chip-dot', attrs: { 'aria-hidden': 'true' } }),
-    h('span', { class: 'chip-label' }, label ?? humanize(status)));
+    h('span', { class: 'chip-label' }, label ?? statusLabel(status)));
 }
 
 /** Small square tag, e.g. tag('Assumption', {tone:'brand'}) or tag('Q-14'). */

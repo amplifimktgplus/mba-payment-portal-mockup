@@ -19,7 +19,7 @@ export default async function splash(page, t) {
 
   // The app under it works.
   await t.click('view-mba');
-  await t.waitFor('nav-reports');
+  await t.waitFor('nav-home'); // V2 Task 6: Reports sits under More tools; Home is always in the menu
   await t.click('view-borrower');
 
   // A key press skips it. (A different query forces a real reload; the same URL would only jump in-page.)

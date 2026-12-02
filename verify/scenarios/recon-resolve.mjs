@@ -5,6 +5,7 @@
 // Remittances (Q-01 decision screen + sample statement) and Settings (read-only policies).
 import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { openNav } from './smoke.mjs';
 
 export default async function reconResolve(page, t) {
   const hash = () => page.evaluate(() => window.location.hash);
@@ -15,7 +16,7 @@ export default async function reconResolve(page, t) {
   await t.waitUntil(() => window.__MBA__.store.get().role === 'admin');
 
   // ---- Reconciliation summary: 8 exception types, queue rows.
-  await t.click('nav-reconciliation');
+  await openNav(page, t, 'reconciliation'); // V2 Task 6: under More tools
   await t.waitFor('exception-summary');
   const tiles = await page.$$eval('[data-testid^="exc-type-"]', (els) => els.filter((e) => e.dataset.testid !== 'exc-type-clear').length);
   t.assert(tiles === 8, `expected 8 exception-type tiles, got ${tiles}`);
@@ -77,7 +78,7 @@ export default async function reconResolve(page, t) {
   t.assert(!(await t.exists('payout-modal')), 'payout modal did not close');
 
   // ---- Reports: 5 cards with SVG charts, tooltip on hover, a real CSV file.
-  await t.click('nav-reports');
+  await openNav(page, t, 'reports');
   await t.waitFor('report-collections');
   for (const id of ['collections', 'agents', 'aging', 'methods', 'recon']) {
     t.assert(await t.exists(`[data-testid="report-${id}"] svg .viz-mark`), `report ${id} has no chart marks`);
@@ -97,7 +98,7 @@ export default async function reconResolve(page, t) {
   t.assert(csv.split('\r\n').length === 4, 'csv should have a header + 3 portfolios');
 
   // ---- Remittances: decision screen + sample statement (labelled).
-  await t.click('nav-remittances');
+  await openNav(page, t, 'remittances');
   await t.waitFor('q01-tag');
   t.assert((await t.textOf('q01-tag')) === 'Decision needed — Q-01', 'Q-01 tag text');
   t.assert((await t.textOf('sample-label')) === 'Sample — if model (a) is chosen', 'sample label text');
@@ -107,7 +108,7 @@ export default async function reconResolve(page, t) {
   await t.screenshot('ops-remittances-1440');
 
   // ---- Settings: read-only POLICY_META table with Q-ids and the assumption tag.
-  await t.click('nav-settings');
+  await openNav(page, t, 'settings');
   await t.waitFor('policy-table');
   const policyRows = await page.$$eval('tr[data-testid^="policy-"]', (els) => els.length);
   t.assert(policyRows === 9, `policy rows: ${policyRows}`);

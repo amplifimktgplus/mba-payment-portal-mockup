@@ -8,22 +8,23 @@ export function register(router, ctx) {
   router.on('/m/settings', () => renderMbaLayout(ctx, renderSettings(ctx), 'settings'));
 }
 
-/** Plain-English names for the permission keys (V3 §2). */
+/** Plain-English names for the permission keys (V3 §2), in V2's plain names (design C6). "Write off an
+ *  account" keeps its words: it is where account.writeoff lives (design §5). */
 const ACTION_LABELS = {
   'creditor.manage': 'Add and edit creditors',
   'portfolio.import': 'Import portfolio files',
-  'account.assign': 'Assign accounts',
+  'account.assign': 'Assign borrowers',
   'account.writeoff': 'Write off an account',
-  'account.hold': 'Put an account on hold',
-  'account.escalate': 'Escalate an account',
+  'account.hold': 'Put a borrower on hold',
+  'account.escalate': 'Escalate a borrower',
   'contact.log': 'Log contact attempts',
-  'arrangement.draft': 'Draft an arrangement',
+  'arrangement.draft': 'Draft a payment plan',
   'attachment.upload': 'Upload attachments',
   'request.send': 'Send the payment link',
   'request.revoke': 'Revoke the payment link',
-  'arrangement.approve': 'Approve or reject an arrangement',
-  'arrangement.revise': 'Revise an arrangement',
-  'arrangement.cancel': 'Cancel an arrangement',
+  'arrangement.approve': 'Approve or reject a payment plan',
+  'arrangement.revise': 'Revise a payment plan',
+  'arrangement.cancel': 'Cancel a payment plan',
   'request.cancel': 'Cancel a payment request',
   'request.expireDemo': 'Expire a request now (demo)',
   'recon.resolve': 'Resolve reconciliation exceptions',

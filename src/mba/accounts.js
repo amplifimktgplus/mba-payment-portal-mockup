@@ -1,6 +1,8 @@
 // Accounts (MBA view, D§7.4): the list with search + filters, and the account detail — the agent
 // workspace. Header, six tabs (Overview, Contact attempts, Arrangement, Payment requests,
-// Transactions, Audit) and the account actions. Send payment link (D§7.4, C11, C14): channel →
+// Transactions, Audit) and the account actions. V2 Task 6 (design C6): the view says Borrowers,
+// Payment plan(s) and Payments; routes, testids and ids keep V1's names, and the message the
+// borrower receives keeps V1's wording. Send payment link (D§7.4, C11, C14): channel →
 // preview (no creditor, no amount) with a real QR → send → "Open as borrower".
 // Every change goes through a core action (permission re-checked there); results show as toasts.
 import { renderMbaLayout } from './layout.js';
@@ -9,7 +11,7 @@ import {
   h, btn, permBtn, card, table, filterBar, pageHeader, chip, tag, qtag, emptyState, toast, memo, icon,
   tabs, dl, progress, notice, field, input, select, textarea, modal, confirmDialog, closeAllModals,
   timeline, qrSvg, segmented, formatPHP, fmtDate, fmtDateTime, humanize, borrowerName,
-  maskMobile, maskEmail, maskTail,
+  maskMobile, maskEmail, maskTail, statusLabel,
 } from '../ui/kit.js';
 import { ROLE_LABELS } from '../core/permissions.js';
 import { ATTENTION, followUpAccounts, escalatedAccounts } from '../core/home.js';
@@ -79,7 +81,7 @@ function renderList(ctx, query = {}) {
     values: filters,
     fields: [
       { type: 'text', name: 'q', label: 'Search', placeholder: 'Name, MBA reference or creditor account no.', wide: true },
-      { type: 'select', name: 'status', label: 'Status', options: ACCOUNT_STATUSES.map((s) => ({ value: s, label: STATUS_LABEL[s] || humanize(s) })) },
+      { type: 'select', name: 'status', label: 'Status', options: ACCOUNT_STATUSES.map((s) => ({ value: s, label: STATUS_LABEL[s] || statusLabel(s) })) },
       { type: 'select', name: 'portfolioId', label: 'Portfolio', options: Object.values(state.portfolios).map((p) => ({ value: p.id, label: p.name })) },
       { type: 'select', name: 'assigneeId', label: 'Assignee', options: [{ value: '__none', label: 'Unassigned queue' }, ...Object.values(state.agents).map((g) => ({ value: g.id, label: g.name }))] },
     ],
@@ -95,8 +97,8 @@ function renderList(ctx, query = {}) {
       stateKey: 'accounts',
       pageSize: 20,
       rows,
-      caption: 'Accounts',
-      empty: 'No accounts match these filters. Reset the filters to see every account.',
+      caption: 'Borrowers',
+      empty: 'No borrowers match these filters. Reset the filters to see everyone.',
       rowTestid: (a) => `account-row-${a.id}`,
       onRowClick: (a) => ctx.router.go(`#/m/accounts/${a.id}`),
       columns: [
@@ -120,10 +122,10 @@ function renderList(ctx, query = {}) {
   return h('div', { class: 'page page-accounts', testid: 'accounts-list' },
     pageHeader({
       eyebrow: 'Collections',
-      title: 'Accounts',
-      subtitle: 'Every placed account, its status and who is working it. Open an account to log contact, send the payment link or review its history.',
+      title: 'Borrowers',
+      subtitle: 'Everyone MBA collects from: each loan, its status and who is working it. Open one to log contact, send the payment link or see its history.',
       meta: [
-        h('span', { class: 'acc-meta num' }, `${all.length.toLocaleString('en-US')} accounts`),
+        h('span', { class: 'acc-meta num' }, `${all.length.toLocaleString('en-US')} borrowers`),
         h('button', { type: 'button', class: 'acc-quick', testid: 'quick-unassigned', on: { click: () => { Object.assign(filters, { q: '', status: '', portfolioId: '', assigneeId: '__none' }); ctx.rerender(); } } }, `${unassigned} in the unassigned queue`),
         h('button', { type: 'button', class: 'acc-quick', testid: 'quick-disputed', on: { click: () => { Object.assign(filters, { q: '', status: 'disputed', portfolioId: '', assigneeId: '' }); ctx.rerender(); } } }, `${disputed} disputed`),
       ],
@@ -144,8 +146,8 @@ function activeToken(state, accountId) {
 
 function notFound(id) {
   return h('div', { class: 'page page-accounts' },
-    pageHeader({ eyebrow: 'Collections', title: 'Account not found', crumbs: [{ label: 'Accounts', href: '#/m/accounts' }, { label: id }] }),
-    card({ body: emptyState(`There is no account with the ID ${id}. It may have been removed by Reset demo.`, { title: 'Nothing here', action: h('a', { href: '#/m/accounts', class: 'btn btn-secondary btn-md' }, 'Back to accounts') }) }));
+    pageHeader({ eyebrow: 'Collections', title: 'Borrower not found', crumbs: [{ label: 'Borrowers', href: '#/m/accounts' }, { label: id }] }),
+    card({ body: emptyState(`There is no borrower with the ID ${id}. It may have been removed by Reset demo.`, { title: 'Nothing here', action: h('a', { href: '#/m/accounts', class: 'btn btn-secondary btn-md' }, 'Back to borrowers') }) }));
 }
 
 function renderDetail(ctx, id) {
@@ -161,17 +163,17 @@ function renderDetail(ctx, id) {
   const tab = tabMemo[id] || 'overview';
   // Nothing to send when the in-force arrangement is finished or has defaulted. An account with no
   // arrangement yet keeps the button: the dialog explains what to do first.
-  const noLinkReason = arr?.status === 'completed' ? 'Nothing to collect: the arrangement is complete'
-    : arr?.status === 'defaulted' ? 'Arrangement defaulted: agree a new arrangement first'
+  const noLinkReason = arr?.status === 'completed' ? 'Nothing to collect: the payment plan is complete'
+    : arr?.status === 'defaulted' ? 'Payment plan defaulted: agree a new payment plan first'
       : null;
 
   const header = pageHeader({
-    crumbs: [{ label: 'Accounts', href: '#/m/accounts' }, { label: name }],
+    crumbs: [{ label: 'Borrowers', href: '#/m/accounts' }, { label: name }],
     eyebrow: acc.ref,
     title: name,
     meta: [
       statusChip(acc.status, { size: 'lg', testid: 'account-status' }),
-      arr ? h('span', { class: 'acc-meta' }, 'Arrangement ', chip(arr.status, { testid: 'account-arr-status' })) : h('span', { class: 'acc-meta muted' }, 'No arrangement'),
+      arr ? h('span', { class: 'acc-meta' }, 'Payment plan ', chip(arr.status, { testid: 'account-arr-status' })) : h('span', { class: 'acc-meta muted' }, 'No payment plan'),
       h('span', { class: 'acc-meta' }, icon('user', { size: 16 }), agentName(state, acc.assigneeId)),
       acc.status === 'on_hold' && acc.holdUntil ? h('span', { class: 'acc-meta' }, icon('clock', { size: 16 }), `Review ${fmtDate(acc.holdUntil)}`) : null,
     ],
@@ -200,7 +202,7 @@ function renderDetail(ctx, id) {
         // placed − paid − discount + credit = current (selectors.accountBalance).
         bal.discount > 0 ? balBlock('Settlement discount', bal.discount, 'bal-discount', false, {
           minus: true, qid: 'Q-22',
-          sub: `Arrangement total agreed at ${formatPHP(bal.agreed)}; the difference is not collected`,
+          sub: `Payment plan total agreed at ${formatPHP(bal.agreed)}; the difference is not collected`,
         }) : null,
         bal.credit > 0 ? balBlock('Unapplied credit', bal.credit, 'bal-credit', false, {
           plus: true,
@@ -209,8 +211,8 @@ function renderDetail(ctx, id) {
         balBlock('Current balance', bal.current, 'bal-current', true))),
   });
 
-  const actionsBar = h('div', { class: 'acc-actions', testid: 'account-actions', attrs: { role: 'group', 'aria-label': 'Account actions' } },
-    h('span', { class: 'acc-actions-label' }, 'Account actions'),
+  const actionsBar = h('div', { class: 'acc-actions', testid: 'account-actions', attrs: { role: 'group', 'aria-label': 'Borrower actions' } },
+    h('span', { class: 'acc-actions-label' }, 'Borrower actions'),
     permBtn(ctx, 'account.assign', acc.assigneeId ? 'Reassign' : 'Assign', { variant: 'ghost', size: 'sm', icon: 'user', testid: 'act-assign', onClick: () => openAssign(ctx, acc) }),
     permBtn(ctx, 'account.hold', 'Hold', { variant: 'ghost', size: 'sm', icon: 'clock', testid: 'act-hold', onClick: () => openHold(ctx, acc) }),
     permBtn(ctx, 'account.escalate', 'Escalate', { variant: 'ghost', size: 'sm', icon: 'arrowRight', testid: 'act-escalate', disabled: acc.status === 'escalated', onClick: () => openEscalate(ctx, acc) }),
@@ -225,15 +227,15 @@ function renderDetail(ctx, id) {
   };
   const tabBar = tabs({
     testid: 'account-tabs',
-    label: 'Account sections',
+    label: 'Borrower sections',
     active: tab,
     onChange: (t) => { tabMemo[id] = t; ctx.rerender(); },
     items: [
       { id: 'overview', label: 'Overview' },
       { id: 'contacts', label: 'Contact attempts', count: counts.contacts },
-      { id: 'arrangement', label: 'Arrangement' },
+      { id: 'arrangement', label: 'Payment plan' },
       { id: 'requests', label: 'Payment requests', count: counts.requests },
-      { id: 'transactions', label: 'Transactions', count: counts.transactions },
+      { id: 'transactions', label: 'Payments', count: counts.transactions },
       { id: 'audit', label: 'Audit', count: counts.audit },
     ],
   });
@@ -271,7 +273,7 @@ function renderOverview(ctx, state, acc, arr, tok) {
   const lastDelivery = req && req.deliveries.length ? req.deliveries[req.deliveries.length - 1] : null;
 
   const linkCard = card({
-    eyebrow: 'One link per arrangement',
+    eyebrow: 'One link per payment plan',
     title: 'Payment link',
     testid: 'overview-link',
     body: h('div', { class: 'stack acc-link' },
@@ -281,7 +283,7 @@ function renderOverview(ctx, state, acc, arr, tok) {
         ['Request status', req ? chip(req.status) : '—'],
         ['Last sent', lastDelivery ? `${fmtDateTime(lastDelivery.at)} · ${lastDelivery.channel === 'sms' ? 'SMS' : 'Email'}` : 'Not sent yet'],
       ], { cols: 2 }),
-      h('p', { class: 'acc-help' }, 'The link and QR belong to the arrangement, not to a single request. An expired request never stops the link working.')),
+      h('p', { class: 'acc-help' }, 'The link and QR belong to the payment plan, not to a single request. An expired request never stops the link working.')),
   });
 
   let arrCard;
@@ -289,7 +291,7 @@ function renderOverview(ctx, state, acc, arr, tok) {
     const p = ctx.selectors.arrangementProgress(state, arr.id);
     arrCard = card({
       eyebrow: `Version ${arr.version}`,
-      title: 'Arrangement',
+      title: 'Payment plan',
       testid: 'overview-arrangement',
       actions: btn('Schedule', { variant: 'ghost', size: 'sm', iconRight: 'chevronRight', onClick: () => { tabMemo[acc.id] = 'arrangement'; ctx.rerender(); } }),
       body: h('div', { class: 'stack' },
@@ -297,13 +299,13 @@ function renderOverview(ctx, state, acc, arr, tok) {
         progress({ value: p.paid, max: p.total, label: 'Paid so far', tone: 'ok' }),
         p.next ? h('div', { class: 'acc-next' },
           h('span', { class: 'acc-bal-label' }, `Next · installment ${p.next.seq}`),
-          h('span', { class: 'acc-next-row' }, h('strong', { class: 'num' }, formatPHP(p.next.amount)), h('span', { class: 'muted' }, ` due ${fmtDate(p.next.dueDate)}`), chip(p.next.status))) : h('p', { class: 'muted' }, 'Nothing left to pay on this arrangement.')),
+          h('span', { class: 'acc-next-row' }, h('strong', { class: 'num' }, formatPHP(p.next.amount)), h('span', { class: 'muted' }, ` due ${fmtDate(p.next.dueDate)}`), chip(p.next.status))) : h('p', { class: 'muted' }, 'Nothing left to pay on this payment plan.')),
     });
   } else {
-    arrCard = card({ title: 'Arrangement', testid: 'overview-arrangement', body: emptyState('No arrangement yet. Agree terms with the borrower, then create one.', { title: 'No arrangement', action: permBtn(ctx, 'arrangement.draft', 'Create arrangement', { variant: 'primary', icon: 'plus', testid: 'create-arrangement-ov', onClick: () => ctx.router.go(`#/m/arrangements/new?account=${acc.id}`) }) }) });
+    arrCard = card({ title: 'Payment plan', testid: 'overview-arrangement', body: emptyState('No payment plan yet. Agree terms with the borrower, then set one up.', { title: 'No payment plan', action: permBtn(ctx, 'arrangement.draft', 'Set up a payment plan', { variant: 'primary', icon: 'plus', testid: 'create-arrangement-ov', onClick: () => ctx.router.go(`#/m/arrangements/new?account=${acc.id}`) }) }) });
   }
 
-  const tl = timeline(items, { testid: 'account-timeline', empty: 'Nothing has happened on this account yet.' });
+  const tl = timeline(items, { testid: 'account-timeline', empty: 'Nothing has happened for this borrower yet.' });
   return h('div', { class: 'acc-ov' },
     card({ eyebrow: 'Contacts, requests, payments and changes', title: 'Timeline', testid: 'overview-timeline', body: tl }),
     h('div', { class: 'stack' }, arrCard, linkCard));
@@ -338,20 +340,20 @@ function renderContacts(ctx, state, acc) {
     }
     const outcome = draft.outcome;
     contactDraft[acc.id] = { channel: draft.channel, outcome: 'no_contact', note: '', nextAt: '', error: null };
-    const tail = outcome === 'agreement' ? ' Next: create the arrangement.' : outcome === 'dispute' ? ' Contact and reminders are now paused.' : '';
-    toast(`Contact attempt logged. Account status: ${STATUS_LABEL[res.status] || humanize(res.status)}.${tail}`, { kind: 'ok', testid: 'contact-toast' });
+    const tail = outcome === 'agreement' ? ' Next: set up the payment plan.' : outcome === 'dispute' ? ' Contact and reminders are now paused.' : '';
+    toast(`Contact attempt logged. Borrower status: ${STATUS_LABEL[res.status] || statusLabel(res.status)}.${tail}`, { kind: 'ok', testid: 'contact-toast' });
   }
 
   const form = h('form', { class: 'acc-contact-form', testid: 'contact-form', on: { submit: (e) => { e.preventDefault(); if (ctx.can('contact.log')) doLog(); } } },
     h('div', { class: 'acc-contact-row' },
       field({ label: 'Channel', control: ch }),
-      field({ label: 'Outcome', control: oc, hint: 'The outcome moves the account status (V3 §6).' }),
+      field({ label: 'Outcome', control: oc, hint: 'The outcome moves the borrower’s status (V3 §6).' }),
       field({ label: 'Next action date', control: next, hint: 'Optional follow-up date.' })),
     field({ label: 'Note', control: note }),
     h('div', { class: 'acc-form-actions' }, submit),
     draft.error ? notice(draft.error, { tone: 'danger' }) : null,
     draft.outcome === 'agreement' && !ctx.selectors.currentArrangement(state, acc.id)
-      ? notice('After logging the agreement, create the arrangement from the Arrangement tab.', { tone: 'info' }) : null);
+      ? notice('After logging the agreement, set up the payment plan from the Payment plan tab.', { tone: 'info' }) : null);
 
   return h('div', { class: 'acc-contacts' },
     card({ eyebrow: 'Agent workspace', title: 'Log a contact attempt', testid: 'contact-card', body: form }),
@@ -381,9 +383,9 @@ function renderArrangement(ctx, state, acc, arr) {
   if (!arr) {
     return card({
       testid: 'arrangement-empty',
-      body: emptyState('This account has no arrangement yet. Agents draft one; a Supervisor approves it.', {
-        title: 'No arrangement',
-        action: permBtn(ctx, 'arrangement.draft', 'Create arrangement', { variant: 'primary', icon: 'plus', testid: 'create-arrangement', onClick: () => ctx.router.go(`#/m/arrangements/new?account=${acc.id}`) }),
+      body: emptyState('This borrower has no payment plan yet. Agents draft one; a Supervisor approves it.', {
+        title: 'No payment plan',
+        action: permBtn(ctx, 'arrangement.draft', 'Set up a payment plan', { variant: 'primary', icon: 'plus', testid: 'create-arrangement', onClick: () => ctx.router.go(`#/m/arrangements/new?account=${acc.id}`) }),
       }),
     });
   }
@@ -397,7 +399,7 @@ function renderArrangement(ctx, state, acc, arr) {
       eyebrow: `Version ${arr.version} · ${humanize(arr.frequency)}`,
       title: `${formatPHP(arr.total)} in ${arr.count} installments`,
       testid: 'arrangement-card',
-      actions: btn('Open arrangement', { variant: 'secondary', size: 'sm', iconRight: 'chevronRight', testid: 'open-arrangement', onClick: () => ctx.router.go(`#/m/arrangements/${arr.id}`) }),
+      actions: btn('Open payment plan', { variant: 'secondary', size: 'sm', iconRight: 'chevronRight', testid: 'open-arrangement', onClick: () => ctx.router.go(`#/m/arrangements/${arr.id}`) }),
       body: h('div', { class: 'stack' },
         h('div', { class: 'acc-prog-head' }, chip(arr.status, { size: 'lg', testid: 'arrangement-status' }),
           h('span', { class: 'num acc-prog-text', testid: 'arrangement-progress' }, `${p.paidCount} of ${p.count} paid · ${formatPHP(p.paid)} of ${formatPHP(p.total)} (${pct}%)`)),
@@ -449,7 +451,7 @@ function renderArrangement(ctx, state, acc, arr) {
 function renderRequests(ctx, state, acc) {
   const rows = Object.values(state.requests).filter((r) => r.accountId === acc.id).sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
   return card({
-    eyebrow: 'MBA-REQ-… · delivered via the arrangement link',
+    eyebrow: 'MBA-REQ-… · delivered through the payment plan’s link',
     title: 'Payment requests',
     flush: true,
     testid: 'requests-card',
@@ -458,7 +460,7 @@ function renderRequests(ctx, state, acc) {
       rows,
       rowTestid: (r) => `acc-req-${r.id}`,
       onRowClick: (r) => ctx.router.go(`#/m/requests/${r.id}`),
-      empty: 'No payment requests yet. They are created when an arrangement is active.',
+      empty: 'No payment requests yet. They are created when a payment plan is active.',
       columns: [
         { key: 'id', label: 'Request', render: (r) => h('a', { href: `#/m/requests/${r.id}`, class: 'num' }, r.id) },
         { key: 'inst', label: 'Installment', sortValue: (r) => state.installments[r.installmentId]?.seq ?? 0, render: (r) => h('span', { class: 'num' }, `#${state.installments[r.installmentId]?.seq ?? '—'}`) },
@@ -479,7 +481,7 @@ function renderTransactions(ctx, state, acc) {
   const rows = Object.values(state.attempts).filter((a) => a.accountId === acc.id).sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
   return card({
     eyebrow: 'MBA-TXN-… · checkout attempts and verified payments',
-    title: 'Transactions',
+    title: 'Payments',
     flush: true,
     testid: 'transactions-card',
     body: table({
@@ -487,9 +489,9 @@ function renderTransactions(ctx, state, acc) {
       rows,
       rowTestid: (a) => `acc-txn-${a.id}`,
       onRowClick: (a) => ctx.router.go(`#/m/transactions/${a.id}`),
-      empty: 'No checkout attempts on this account yet.',
+      empty: 'No checkout attempts for this borrower yet.',
       columns: [
-        { key: 'id', label: 'Transaction', render: (a) => h('a', { href: `#/m/transactions/${a.id}`, class: 'num' }, a.id) },
+        { key: 'id', label: 'Payment', render: (a) => h('a', { href: `#/m/transactions/${a.id}`, class: 'num' }, a.id) },
         { key: 'createdAt', label: 'Started', render: (a) => h('span', { class: 'num' }, fmtDateTime(a.createdAt)) },
         { key: 'method', label: 'Method', render: (a) => a.method || '—' },
         { key: 'amount', label: 'Amount', align: 'right', render: (a) => h('span', { class: 'num' }, formatPHP(a.amount)) },
@@ -510,7 +512,7 @@ function renderAudit(ctx, state, acc) {
     body: table({
       testid: 'acc-audit-table',
       rows,
-      empty: 'No audit entries for this account yet.',
+      empty: 'No audit entries for this borrower yet.',
       columns: [
         { key: 'at', label: 'When', render: (e) => h('span', { class: 'num acc-nowrap' }, fmtDateTime(e.at)) },
         { key: 'role', label: 'Who', render: (e) => ROLE_LABELS[e.role] || humanize(e.role) },
@@ -542,10 +544,10 @@ function openAssign(ctx, acc) {
   const sel = select({ name: 'agent', value: acc.assigneeId || Object.keys(state.agents)[0], testid: 'assign-agent', options: Object.values(state.agents).map((g) => ({ value: g.id, label: g.name })) });
   modal({
     title: `Assign ${borrowerName(acc)}`,
-    eyebrow: 'Account',
+    eyebrow: 'Borrower',
     testid: 'assign-modal',
     size: 'sm',
-    body: [h('p', {}, 'The agent works the account: contact, arrangement and payment link.'), field({ label: 'Agent', control: sel })],
+    body: [h('p', {}, 'The agent works with the borrower: contact, payment plan and payment link.'), field({ label: 'Agent', control: sel })],
     actions: (api) => [
       btn('Cancel', { variant: 'ghost', onClick: () => api.close() }),
       btn('Assign', { variant: 'primary', testid: 'assign-confirm', onClick: () => { const res = ctx.actions.assignAccount(ctx.store, acc.id, sel.value); if (result(res, `Assigned to ${state.agents[sel.value]?.name}.`)) api.close(); } }),
@@ -559,12 +561,12 @@ function openHold(ctx, acc) {
   const err = h('div', { class: 'field-error', testid: 'hold-error', attrs: { role: 'alert' } });
   err.hidden = true;
   const m = modal({
-    title: 'Put the account on hold',
+    title: 'Put the borrower on hold',
     eyebrow: borrowerName(acc),
     testid: 'hold-modal',
     size: 'sm',
     body: [
-      h('p', {}, 'On Hold always has a review date. On that date the account returns to the agent’s queue (V3 §6).'),
+      h('p', {}, 'On Hold always has a review date. On that date the borrower returns to the agent’s queue (V3 §6).'),
       field({ label: 'Review date', control: date, required: true, hint: `The review date must be after ${fmtDate(ctx.clock.DEMO_TODAY)}.` }),
       err,
     ],
@@ -695,9 +697,9 @@ function openSendLink(ctx, accountId) {
   function blocker(state) {
     const a = state.accounts[accountId];
     const arr = ctx.selectors.currentArrangement(state, accountId);
-    if (['disputed', 'on_hold'].includes(a.status)) return 'Collection contact is paused while the account is disputed or on hold.';
-    if (!arr || !['active', 'partially_paid'].includes(arr.status)) return 'There is no active arrangement on this account. Create or approve one first.';
-    if (!ctx.selectors.arrangementProgress(state, arr.id).next) return 'Nothing is due on this arrangement.';
+    if (['disputed', 'on_hold'].includes(a.status)) return 'Collection contact is paused while this borrower’s debt is disputed or on hold.';
+    if (!arr || !['active', 'partially_paid'].includes(arr.status)) return 'This borrower has no active payment plan. Set one up or approve it first.';
+    if (!ctx.selectors.arrangementProgress(state, arr.id).next) return 'Nothing is due on this payment plan.';
     return null;
   }
 
@@ -711,10 +713,10 @@ function openSendLink(ctx, accountId) {
           h('span', { class: 'lp-done-icon' }, icon('check', { size: 22 })),
           h('div', {},
             h('strong', { class: 'lp-done-title' }, `Link sent by ${r.channel === 'sms' ? 'SMS' : 'email'} to ${r.to}`),
-            h('p', {}, 'Added to the delivery log of ', h('a', { href: `#/m/requests/${r.requestId}`, class: 'num', on: { click: () => m.close() } }, r.requestId), '. The same link always shows the arrangement’s current amount due.'))),
+            h('p', {}, 'Added to the delivery log of ', h('a', { href: `#/m/requests/${r.requestId}`, class: 'num', on: { click: () => m.close() } }, r.requestId), '. The same link always shows the payment plan’s current amount due.'))),
         h('div', { class: 'lp-done-link' },
           qrSvg(r.url, 112, { testid: 'sent-qr' }),
-          h('div', { class: 'lp-done-url' }, h('span', { class: 'lp-k' }, 'Arrangement link'), h('span', { class: 'lp-url num', testid: 'sent-url' }, r.url),
+          h('div', { class: 'lp-done-url' }, h('span', { class: 'lp-k' }, 'Payment plan link'), h('span', { class: 'lp-url num', testid: 'sent-url' }, r.url),
             h('span', { class: 'lp-note' }, 'pay.example is a reserved demo address: scanning it can never reach a live site.'))),
         notice('See what the borrower sees: the link opens in the Borrower view as a fresh visit.', { tone: 'info', title: 'Try it' }),
       ]);

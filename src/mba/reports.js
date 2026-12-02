@@ -255,13 +255,13 @@ function renderReports(ctx) {
   // 2 — Agent performance (this month)
   const r2 = reportCard(ctx, {
     id: 'agents', n: '02', title: 'Agent performance',
-    def: 'November to date: money collected on each agent’s assigned accounts, with workload alongside.',
-    chart: hBars(ctx.kit, agents.map((r) => ({ name: r.name, sub: `${r.accounts} accounts · ${r.contacts} contacts`, value: r.collected, valueText: formatPHP(r.collected), tip: { value: formatPHP(r.collected), label: `${r.name} · ${r.payments} payments · ${r.activeArrangements} active arrangements` } })), { testid: 'chart-agents', title: 'Collected this month by agent' }),
+    def: 'November to date: money collected on each agent’s assigned borrowers, with workload alongside.',
+    chart: hBars(ctx.kit, agents.map((r) => ({ name: r.name, sub: `${r.accounts} borrowers · ${r.contacts} contacts`, value: r.collected, valueText: formatPHP(r.collected), tip: { value: formatPHP(r.collected), label: `${r.name} · ${r.payments} payments · ${r.activeArrangements} active payment plans` } })), { testid: 'chart-agents', title: 'Collected this month by agent' }),
     columns: [
       { key: 'name', label: 'Agent' },
-      { key: 'accounts', label: 'Accounts', align: 'right', render: (r) => numCell(r.accounts) },
+      { key: 'accounts', label: 'Borrowers', align: 'right', render: (r) => numCell(r.accounts) },
       { key: 'contacts', label: 'Contacts (Nov)', align: 'right', render: (r) => numCell(r.contacts) },
-      { key: 'activeArrangements', label: 'Active arr.', align: 'right', render: (r) => numCell(r.activeArrangements) },
+      { key: 'activeArrangements', label: 'Active plans', align: 'right', render: (r) => numCell(r.activeArrangements) },
       { key: 'payments', label: 'Payments (Nov)', align: 'right', render: (r) => numCell(r.payments) },
       { key: 'collected', label: 'Collected (Nov)', align: 'right', render: (r) => money(r.collected) },
     ],

@@ -8,6 +8,7 @@
 //    labelled as a PayMongo / GCash / Maya logo.
 
 import { openHero, verifyFromB1, passWelcome, screenSel, waitForDownload } from './borrower-happyPath.mjs';
+import { openNav, openDashboard } from './smoke.mjs';
 
 const NAV = ['dashboard', 'creditors', 'portfolios', 'accounts', 'arrangements', 'requests', 'transactions', 'reconciliation', 'reports', 'remittances', 'settings'];
 const BANNER = 'DEMO — no real payments · simulated PayMongo test mode';
@@ -55,7 +56,9 @@ export default async function dodChecks(page, t) {
 
   // ---------------- MBA: 11 menus + first detail of each ----------------
   for (const id of NAV) {
-    await t.click(`nav-${id}`);
+    // V2 Task 6: seven of these pages sit under More tools, and the dashboard opens from Home.
+    if (id === 'dashboard') await openDashboard(page, t);
+    else await openNav(page, t, id);
     await t.waitUntil((want) => window.location.hash === want, { arg: `#/m/${id}` });
     const title = await t.textOf('page-title');
     const len = await page.evaluate(() => (document.getElementById('main')?.innerText || '').length);

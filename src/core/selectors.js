@@ -164,22 +164,24 @@ export function portfolioRecovery(state) {
 }
 
 const tone = (status) => STATUS_TONE[status] || 'neutral';
+// Titles shown in the MBA view (account timeline and audit, reconciliation history). V2 Task 6
+// (design C6): its plain names, "Payment plan" and "Borrower". Stored audit details keep their words.
 const AUDIT_TITLES = {
-  'automation.settled': 'Arrangement completed — account settled',
-  'automation.defaulted': 'Arrangement defaulted',
-  'arrangement.approve': 'Arrangement approved',
-  'arrangement.reject': 'Arrangement rejected',
-  'arrangement.revise': 'Arrangement revised',
-  'arrangement.cancel': 'Arrangement cancelled',
-  'arrangement.draft': 'Arrangement drafted',
+  'automation.settled': 'Payment plan completed — loan settled',
+  'automation.defaulted': 'Payment plan defaulted',
+  'arrangement.approve': 'Payment plan approved',
+  'arrangement.reject': 'Payment plan rejected',
+  'arrangement.revise': 'Payment plan revised',
+  'arrangement.cancel': 'Payment plan cancelled',
+  'arrangement.draft': 'Payment plan drafted',
   'request.send': 'Payment link sent',
   'request.revoke': 'Payment link revoked',
   'request.cancel': 'Payment request cancelled',
   'request.expireDemo': 'Request expired (demo action)',
-  'account.assign': 'Account assigned',
-  'account.hold': 'Account on hold',
-  'account.escalate': 'Account escalated',
-  'account.dispute': 'Account marked disputed',
+  'account.assign': 'Borrower assigned',
+  'account.hold': 'Borrower on hold',
+  'account.escalate': 'Borrower escalated',
+  'account.dispute': 'Borrower marked disputed',
   'contact.log': 'Contact attempt logged',
   'link.opened': 'Borrower opened the link',
   'borrower.verified': 'Borrower verified (OTP)',
@@ -192,7 +194,7 @@ const AUDIT_TITLES = {
   'otp.sent': 'Verification code sent (SMS)',
   'otp.locked': 'Code entry locked — too many tries',
   'checkout.started': 'Checkout started',
-  'arrangement.submit': 'Arrangement submitted for approval',
+  'arrangement.submit': 'Payment plan submitted for approval',
   'recon.run': 'Daily reconciliation run',
   'recon.review': 'Reconciliation exception in review',
   'recon.resolve': 'Reconciliation exception resolved',
@@ -215,7 +217,7 @@ export function accountTimeline(state, accountId) {
     const seq = state.installments[r.installmentId]?.seq;
     items.push({ at: r.createdAt, kind: 'request', title: `Payment request ${r.id} created`, detail: `${formatPHP(r.amount)} · installment ${seq}${r.replacesId ? ` · replaces ${r.replacesId}` : ''}`, tone: 'neutral', ref: r.id });
     for (const d of r.deliveries || []) {
-      items.push({ at: d.at, kind: 'delivery', title: `Arrangement link sent by ${d.channel === 'sms' ? 'SMS' : 'email'}`, detail: `To ${d.to} · for ${r.id} · by ${humanize(d.by)}`, tone: 'info', ref: r.id });
+      items.push({ at: d.at, kind: 'delivery', title: `Payment plan link sent by ${d.channel === 'sms' ? 'SMS' : 'email'}`, detail: `To ${d.to} · for ${r.id} · by ${humanize(d.by)}`, tone: 'info', ref: r.id });
     }
     if (r.status === 'expired') items.push({ at: r.expiredAt || r.expiresAt, kind: 'request', title: `Payment request ${r.id} expired`, detail: r.replacedById ? `Replaced by ${r.replacedById}` : 'Installment overdue', tone: 'neutral', ref: r.id });
     if (r.status === 'cancelled' && r.cancelledAt) items.push({ at: r.cancelledAt, kind: 'request', title: `Payment request ${r.id} cancelled`, detail: '', tone: 'neutral', ref: r.id });

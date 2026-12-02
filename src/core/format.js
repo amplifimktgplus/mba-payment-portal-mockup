@@ -42,6 +42,15 @@ export function humanize(s) {
   return t.charAt(0).toUpperCase() + t.slice(1);
 }
 
+/**
+ * Status labels that humanize() would get wrong. V2 (design C6, plan Task 6): the MBA view says
+ * "Payment plan", never "Arrangement", so the account status arrangement_active reads
+ * "Payment plan active". The status keys themselves never change.
+ */
+export const STATUS_LABEL = Object.freeze({ arrangement_active: 'Payment plan active' });
+/** The label a status chip or filter option shows. */
+export const statusLabel = (s) => STATUS_LABEL[s] ?? humanize(s);
+
 /** Zero-padded typed IDs: seqId('MBA-REQ', 812) → 'MBA-REQ-000812'. */
 export const seqId = (prefix, n) => `${prefix}-${String(n).padStart(6, '0')}`;
 

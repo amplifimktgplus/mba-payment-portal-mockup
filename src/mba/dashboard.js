@@ -30,11 +30,11 @@ const EXCEPTION_TYPES = Object.freeze([
 const shortDate = (iso) => fmtDate(iso).replace(/, \d{4}$/, '');
 const recordHref = (row) => (row.type === 'request' ? `#/m/requests/${row.id}` : `#/m/transactions/${row.id}`);
 
-/** Type label: Request (MBA-REQ) vs Transaction (MBA-TXN) — never colour alone. */
+/** Type label: Request (MBA-REQ) vs Payment (MBA-TXN; V1 "Transaction", V2 design C6) — never colour alone. */
 export function typeTag(type) {
   return type === 'request'
     ? tag('Request', { tone: 'info', title: 'Payment request (MBA-REQ-…)' })
-    : tag('Transaction', { tone: 'brand', title: 'Checkout attempt / payment (MBA-TXN-…)' });
+    : tag('Payment', { tone: 'brand', title: 'Checkout attempt / payment (MBA-TXN-…)' });
 }
 
 function idCell(row) {
@@ -169,7 +169,7 @@ function renderHistory(ctx, state) {
       { type: 'number', name: 'max', label: 'Max ₱', placeholder: 'Any', min: 0, step: '0.01' },
       { type: 'select', name: 'portfolioId', label: 'Portfolio', options: portfolios },
       { type: 'select', name: 'status', label: 'Status', options: HISTORY_STATUSES.map((s) => ({ value: s, label: humanize(s) })) },
-      { type: 'select', name: 'type', label: 'Type', options: [{ value: 'request', label: 'Requests (MBA-REQ)' }, { value: 'attempt', label: 'Transactions (MBA-TXN)' }] },
+      { type: 'select', name: 'type', label: 'Type', options: [{ value: 'request', label: 'Requests (MBA-REQ)' }, { value: 'attempt', label: 'Payments (MBA-TXN)' }] },
     ],
     onApply: (v) => {
       Object.assign(hist, v);
@@ -188,7 +188,7 @@ function renderHistory(ctx, state) {
   });
 
   return card({
-    eyebrow: 'Requests and transactions, newest first',
+    eyebrow: 'Requests and payments, newest first',
     title: 'Payment history',
     testid: 'dash-history',
     cls: 'dash-history',
@@ -203,7 +203,7 @@ function renderHistory(ctx, state) {
         pageSize: 15,
         rows,
         caption: 'Payment history',
-        empty: 'No requests or transactions match these filters. Reset the filters to see everything.',
+        empty: 'No requests or payments match these filters. Reset the filters to see everything.',
         rowTestid: (r) => `history-${r.id}`,
         onRowClick: (r) => ctx.router.go(recordHref(r)),
         columns: [
@@ -419,7 +419,7 @@ function renderKpis(ctx, k) {
   const weekEnd = ctx.clock.addDays(ctx.clock.DEMO_TODAY, 6);
   return h('div', { class: 'dash-kpis mnd-kpis', testid: 'dash-kpis', attrs: { role: 'group', 'aria-label': 'Key figures' } },
     kpi({
-      label: 'Active arrangements',
+      label: 'Active payment plans',
       value: k.activeArrangements.toLocaleString('en-US'),
       sub: `+${k.newArrangementsThisMonth} activated this month`,
       tone: 'info',
@@ -454,8 +454,8 @@ function renderAttention(ctx, state) {
     {
       key: 'approvals', n: approvals, tone: 'lilac', variant: 'primary', act: 'Review',
       what: 'Awaiting approval',
-      why: approvals ? 'Waiting for a supervisor’s sign-off' : 'No arrangement is waiting for sign-off',
-      aria: `Review the ${approvals} arrangement${approvals === 1 ? '' : 's'} awaiting approval`,
+      why: approvals ? 'Waiting for a supervisor’s sign-off' : 'No payment plan is waiting for sign-off',
+      aria: `Review the ${approvals} payment plan${approvals === 1 ? '' : 's'} awaiting approval`,
       go: () => {
         // Open the Arrangements list filtered to what is waiting (its own filter memory).
         Object.assign(memo('arr.list', () => ({ status: '', q: '', portfolioId: '' })), { status: 'pending_approval', q: '', portfolioId: '' });
@@ -494,16 +494,16 @@ function whenShort(ctx, iso) {
 /** Recent activity as a list: the newest requests and transactions. */
 function renderRecent(ctx, state) {
   const rows = ctx.selectors.paymentHistory(state).slice(0, 8);
-  const list = h('ol', { class: 'mnd-live', testid: 'recent-table', attrs: { 'aria-label': `${rows.length} newest requests and transactions` } },
+  const list = h('ol', { class: 'mnd-live', testid: 'recent-table', attrs: { 'aria-label': `${rows.length} newest requests and payments` } },
     rows.map((r, i) => h('li', { class: ['mnd-live-row', { 'is-newest': i === 0 }] },
       // Type in words too (never colour or shape alone): the record ID says MBA-REQ / MBA-TXN.
       h('a', { href: recordHref(r), class: 'mnd-live-link', testid: `recent-${r.id}` },
-        h('span', { class: ['mnd-live-ic', r.type === 'request' ? 'is-request' : 'is-attempt'], attrs: { 'aria-hidden': 'true', title: r.type === 'request' ? 'Payment request' : 'Transaction' } },
+        h('span', { class: ['mnd-live-ic', r.type === 'request' ? 'is-request' : 'is-attempt'], attrs: { 'aria-hidden': 'true', title: r.type === 'request' ? 'Payment request' : 'Payment' } },
           icon(r.type === 'request' ? 'requests' : 'transactions', { size: 17 })),
         h('span', { class: 'mnd-live-who' },
           h('strong', {}, r.borrowerName),
           h('span', { class: 'mnd-live-meta' },
-            h('span', { class: 'sr-only' }, r.type === 'request' ? 'Payment request ' : 'Transaction '),
+            h('span', { class: 'sr-only' }, r.type === 'request' ? 'Payment request ' : 'Payment '),
             h('span', { class: 'num' }, r.id), ' · ',
             h('time', { class: 'num', attrs: { datetime: r.at, title: fmtDateTime(r.at) } }, whenShort(ctx, r.at)))),
         h('span', { class: 'mnd-live-amt' },
@@ -511,12 +511,12 @@ function renderRecent(ctx, state) {
           chip(r.status))))));
   if (!rows.length) list.appendChild(h('li', { class: 'mnd-live-empty' }, 'No payment activity yet.'));
   return card({
-    eyebrow: 'Requests and transactions',
+    eyebrow: 'Requests and payments',
     title: 'Recent activity',
     cls: 'dash-recent mnd-card mnd-recent',
     testid: 'dash-recent',
     body: list,
-    footer: h('a', { href: '#/m/transactions', class: 'dash-foot-link', testid: 'recent-all' }, 'All transactions', icon('chevronRight', { size: 16 })),
+    footer: h('a', { href: '#/m/transactions', class: 'dash-foot-link', testid: 'recent-all' }, 'All payments', icon('chevronRight', { size: 16 })),
   });
 }
 
@@ -531,8 +531,8 @@ function renderDashboard(ctx) {
   return h('div', { class: 'page page-dashboard', testid: 'dashboard' },
     pageHeader({
       eyebrow: 'Overview',
-      title: 'Dashboard',
-      subtitle: 'Collections at a glance: money in, arrangements, what is due and what needs attention.',
+      title: 'Full dashboard',
+      subtitle: 'Collections at a glance: money in, payment plans, what is due and what needs attention.',
       meta: [
         h('span', { class: 'dash-asof' }, icon('clock', { size: 16 }), h('span', { class: 'num' }, `As of ${fmtDateTime(ctx.clock.DEMO_NOW)} PHT`)),
         tag('Demo data', { tone: 'neutral' }),

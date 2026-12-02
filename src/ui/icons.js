@@ -53,6 +53,7 @@ export const ICON_PATHS = Object.freeze({
   eye: `M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z ${ring(12, 12, 3)}`,
   hash: 'M4 9h16 M4 15h16 M10 3L8 21 M16 3l-2 18',
   qr: 'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h3v3h-3z M20 14v1 M14 20h1 M17 17h4v4h-4z',
+  help: `${ring(12, 12, 10)} M9.1 9a3 3 0 0 1 5.8 1c0 2-2.9 3-2.9 3 M12 17h.01`, // V2 Task 6: a circle with a question mark
 });
 
 /** <svg class="icon icon-<name>"> with the named path. Unknown names render an empty icon. */

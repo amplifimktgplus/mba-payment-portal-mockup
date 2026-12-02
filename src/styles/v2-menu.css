@@ -1,0 +1,89 @@
+/* v2-menu.css — the short menu (V2, design §7.1, U2; plan Task 6; preview docs/v2-preview: .rail,
+   .more): Home, Borrowers, Payment plans, Payments, then More tools with the other seven pages;
+   the Help (?) menu and its "What each section does" list; the "N loans" chip in search results;
+   and the phone dock, shown at 768 px and below.
+   Colours: the Graphite custom properties only (theme-graphite.css); no colour literals here. */
+
+:root { --dock-h: 76px; } /* the dock's height on a phone, where "Payment plans" takes two lines */
+
+/* ---- the menu ---------------------------------------------------------------------------------- */
+.mnav-more { width: 100%; margin-top: 2px; text-align: left; cursor: pointer; }
+.mnav-chevron { flex: none; color: var(--gr-muted); transition: transform var(--dur) var(--ease); }
+.mnav-more[aria-expanded="true"] .mnav-chevron { transform: rotate(180deg); }
+.mnav-more.is-open { color: var(--gr-text); }
+/* More tools' pages: indented on a hairline, in the muted text colour (preview .more). */
+.mnav-sub { margin: 2px 0 0 21px; padding-left: 8px; border-left: 2px solid var(--gr-line); }
+.mnav-sub[hidden] { display: none; } /* .mnav-list sets display, which would beat the hidden attribute */
+.mnav-sub .mnav-item:not(.is-on) { color: var(--gr-muted); }
+.mnav-sub .mnav-item:not(.is-on):hover { color: var(--gr-text); }
+
+/* ---- Help (?) ---------------------------------------------------------------------------------- */
+.help { position: relative; }
+.help-panel {
+  position: absolute; right: 0; top: calc(100% + 8px); z-index: 760;
+  width: min(300px, calc(100vw - 32px)); padding: 6px;
+  background: var(--gr-card); border: 1px solid var(--gr-line); border-radius: var(--gr-radius-card);
+  box-shadow: var(--gr-shadow-pop);
+}
+.help-list { list-style: none; margin: 0; padding: 0; }
+.help-item {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 0 12px;
+  border-radius: 10px; text-align: left; font-size: 14px; font-weight: 600; color: var(--gr-text);
+}
+.help-item .icon { flex: none; color: var(--gr-accent); }
+.help-item:hover { background: var(--gr-menu-hover); }
+
+/* What each section does */
+.sections-h { margin: 0 0 4px; font-size: 14px; font-weight: 700; color: var(--gr-muted); }
+.sections-list { list-style: none; margin: 0 0 18px; padding: 0; }
+.sections-list:last-child { margin-bottom: 0; }
+.sections-row {
+  display: grid; grid-template-columns: 40px minmax(0, 1fr); align-items: center; gap: 12px;
+  min-height: 56px; padding: 8px 6px; border-top: 1px solid var(--gr-line); border-radius: 0;
+  color: var(--gr-text); text-decoration: none;
+}
+.sections-row:hover { background: var(--gr-menu-hover); color: var(--gr-text); }
+.sections-icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--gr-surface-2); color: var(--gr-accent); }
+.sections-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.sections-name { font-size: 15px; font-weight: 700; color: var(--gr-text); }
+.sections-line { font-size: 14px; line-height: 1.4; color: var(--gr-muted); }
+
+/* ---- search: a person with several loans --------------------------------------------------------- */
+.gsearch-top { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; }
+.gsearch-loans {
+  padding: 1px 8px; border: 1px solid var(--gr-line); border-radius: 999px; background: var(--gr-surface-2);
+  font-size: 12px; font-weight: 600; color: var(--gr-accent); white-space: nowrap;
+}
+
+/* ---- the phone dock ------------------------------------------------------------------------------ */
+.mdock { display: none; }
+
+@media (max-width: 768px) {
+  .mdock {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 840; /* under the menu drawer's scrim (850) */
+    display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px;
+    min-height: var(--dock-h); padding: 6px 6px calc(6px + env(safe-area-inset-bottom, 0px));
+    background: var(--gr-menu); border-top: 1px solid var(--gr-line);
+  }
+  .mdock-item {
+    position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+    min-width: 0; min-height: 56px; padding: 4px 2px; border-radius: 12px;
+    color: var(--gr-text); font-size: 12px; font-weight: 600; line-height: 1.15; text-align: center; text-decoration: none;
+  }
+  .mdock-item .icon { flex: none; color: var(--gr-muted); }
+  .mdock-item:hover { background: var(--gr-menu-hover); color: var(--gr-text); }
+  /* The page shown: an accent mark on light (design §6), with a short bar along the top edge. */
+  .mdock-item.is-on, .mdock-item.is-on:hover, .mdock-item.is-on .icon { color: var(--gr-accent); }
+  .mdock-item.is-on::before { content: ''; position: absolute; top: -6px; left: 28%; right: 28%; height: 3px; border-radius: 0 0 3px 3px; background: var(--gr-accent); }
+  .mdock-label { max-width: 100%; overflow-wrap: anywhere; }
+
+  /* Nothing hides behind the dock: the page ends above it, toasts sit above it. */
+  .view-mba .mmain { padding-bottom: calc(var(--dock-h) + var(--space-6)); }
+  html[data-view="mba"] .toast-root { bottom: calc(var(--dock-h) + var(--space-3)); }
+}
+
+@media (max-width: 720px) {
+  /* The top bar wraps on phones: Help's menu spans the bar instead of hanging off its button. */
+  .help { position: static; }
+  .help-panel { left: 16px; right: 16px; width: auto; top: calc(100% + 4px); }
+}

@@ -189,7 +189,7 @@ function detailPage(ctx, id) {
         values: { q: ui.q, status: ui.status },
         fields: [
           { type: 'text', name: 'q', label: 'Search', placeholder: 'Borrower or reference', wide: true },
-          { type: 'select', name: 'status', label: 'Status', allLabel: 'All statuses', options: Object.keys(statusCounts).sort().map((x) => ({ value: x, label: `${k.humanize(x)} (${statusCounts[x]})` })) },
+          { type: 'select', name: 'status', label: 'Status', allLabel: 'All statuses', options: Object.keys(statusCounts).sort().map((x) => ({ value: x, label: `${k.statusLabel(x)} (${statusCounts[x]})` })) },
         ],
         onApply: (v) => { ui.q = v.q; ui.status = v.status; ctx.rerender(); },
       }),
@@ -230,7 +230,7 @@ function detailPage(ctx, id) {
   const kpis = h('div', { class: 'grid-4 pf-kpis' },
     k.kpi({ label: 'Accounts', value: f.count(accs.length), sub: `${st.unassignedNew} new in the unassigned queue`, tone: 'brand', testid: 'pf-kpi-accounts' }),
     k.kpi({ label: 'Placed balance', value: f.money(st.placed), sub: `${batches.length} import ${batches.length === 1 ? 'batch' : 'batches'}`, tone: 'neutral', testid: 'pf-kpi-placed' }),
-    k.kpi({ label: 'Collected to date', value: f.money(st.collected), sub: `${live} live arrangements`, tone: 'ok', testid: 'pf-kpi-collected' }),
+    k.kpi({ label: 'Collected to date', value: f.money(st.collected), sub: `${live} live payment plans`, tone: 'ok', testid: 'pf-kpi-collected' }),
     k.kpi({ label: 'Recovery', value: f.pct(st.pct), sub: 'Collected ÷ placed', tone: 'info', testid: 'pf-kpi-recovery' }));
 
   return h('div', { class: 'page page-portfolios', testid: 'pf-detail' },

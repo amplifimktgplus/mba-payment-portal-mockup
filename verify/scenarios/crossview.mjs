@@ -11,6 +11,7 @@
 // back to visible button text, so a renamed testid can't silently break the demo proof.
 
 import { passWelcome } from './borrower-happyPath.mjs';
+import { openDashboard } from './smoke.mjs';
 
 const JUAN = { id: 'ac_juan', token: 'hT7qPz2KmW9vXc4RbN8sLd', request: 'MBA-REQ-000655' };
 
@@ -57,7 +58,8 @@ export default async function crossView(page, t) {
   const fmt = (c) => page.evaluate((x) => window.__MBA__.ctx.kit.formatPHP(x), c);
 
   // ---- before: dashboard values the CEO will compare against -------------------------------
-  await t.click('nav-dashboard');
+  // V2 Task 6: the dashboard (the Full dashboard) opens from Home, not from the menu.
+  await openDashboard(page, t);
   await t.waitFor('kpi-collected-value');
   const before = await t.state((s) => ({
     unread: s.notifications.filter((n) => !n.read).length,
@@ -185,7 +187,7 @@ export default async function crossView(page, t) {
   t.assert(deliveries === 1, `cooldown should block a duplicate email, have ${deliveries}`);
   await t.click('send-link-cancel');
 
-  await t.click('nav-dashboard');
+  await openDashboard(page, t);
   await t.waitFor('kpi-collected-value');
   const want = await fmt(collectedBefore + 250000);
   const kpiAfter = await t.textOf('kpi-collected-value');

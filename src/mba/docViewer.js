@@ -71,7 +71,7 @@ export function openDocViewer(ctx, attachmentId) {
     initialFocus: '[data-testid="doc-close"]',
     body: h('div', { class: 'docv', dataset: { attachment: f.id } }, preview(ctx, s, o), details(ctx, o)),
     actions: (api) => [
-      current ? k.btn('Open arrangement', {
+      current ? k.btn('Open payment plan', {
         variant: 'secondary', icon: 'arrangements', testid: 'doc-open-arrangement',
         onClick: () => { api.close(); ctx.router.go(`#/m/arrangements/${current.id}`); },
       }) : null,
@@ -91,8 +91,8 @@ function details(ctx, { f, arr, acc, creditor, versions }) {
       ['Size', h('span', { class: 'num' }, fmtSize(f.size))],
       ['Uploaded by', f.uploader || '—'],
       ['Uploaded', h('span', { class: 'num' }, fmtDateTime(f.at))],
-      ['Arrangement', arr ? link(`${arrangementRef(arr.id)} · v${arr.version}`, `#/m/arrangements/${arr.id}`, { cls: 'mono', testid: 'doc-arr-link' }) : '—'],
-      ['Account', acc ? link(`${borrowerName(acc)} · ${acc.ref}`, `#/m/accounts/${acc.id}`, { testid: 'doc-acc-link' }) : '—'],
+      ['Payment plan', arr ? link(`${arrangementRef(arr.id)} · v${arr.version}`, `#/m/arrangements/${arr.id}`, { cls: 'mono', testid: 'doc-arr-link' }) : '—'],
+      ['Borrower', acc ? link(`${borrowerName(acc)} · ${acc.ref}`, `#/m/accounts/${acc.id}`, { testid: 'doc-acc-link' }) : '—'],
       ['Creditor', creditor ? creditor.name : '—'],
     ], { cols: 1, testid: 'doc-meta' }),
     versions.length > 1
