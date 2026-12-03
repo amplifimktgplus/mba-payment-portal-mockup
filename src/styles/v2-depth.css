@@ -69,23 +69,34 @@ body {
 a.link, .tbl td a { text-underline-offset: 3px; transition: color 0.15s ease, text-decoration-color 0.15s ease; }
 
 /* ---- borrower background: the logo's wave lines (src/ui/logo-waves.js) ------------------------
-   Behind the borrower column only (.bframe-deco: aria-hidden, no pointer events). Faint, fading out
-   above the footer; the lines ripple one after another, the ribbon drifts, a light band glints.
-   --wv-t carries the page time, so a re-rendered frame continues the motion. */
+   Behind the borrower column only (.bframe-deco: aria-hidden, no pointer events), fading out above
+   the footer. The lines are one static drawing; only HTML layers move (GPU translate/skew), so the
+   thin lines never re-rasterise mid-motion and cannot shimmer. --wv-t carries the page time. */
 .bframe-deco {
   display: block; overflow: hidden; background: none; pointer-events: none;
-  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 58%, transparent 90%);
-          mask-image: linear-gradient(to bottom, #000 0%, #000 58%, transparent 90%);
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 60%, transparent 92%);
+          mask-image: linear-gradient(to bottom, #000 0%, #000 60%, transparent 92%);
 }
 .bframe-deco::after { display: none; }
-.wv { position: absolute; left: 50%; top: -4%; width: max(1500px, 140vw); height: auto; transform: translateX(-50%); opacity: 0.55; overflow: visible; }
-.wv .wv-drift { transform-box: view-box; transform-origin: 50% 50%; animation: wvDrift 28s ease-in-out var(--wv-t, 0s) infinite alternate; }
-.wv .wv-line { stroke-width: 1.15px; vector-effect: non-scaling-stroke; transform-box: fill-box; animation: wvRipple 7s ease-in-out infinite; animation-delay: calc(var(--wv-t, 0s) + var(--i) * -0.16s); }
-.wv .wv-shine { filter: brightness(1.9) saturate(1.25); }
-.wv .wv-band { animation: wvBand 9s linear var(--wv-t, 0s) infinite; }
-@keyframes wvDrift { from { transform: translate(-1.5%, 0) rotate(-1.5deg) scale(1); } to { transform: translate(1.5%, -2%) rotate(1.5deg) scale(1.05); } }
-@keyframes wvRipple { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-1.6px); } }
-@keyframes wvBand { 0% { transform: translateX(-90px) skewX(-18deg); } 55%, 100% { transform: translateX(260px) skewX(-18deg); } }
+.wv { position: absolute; left: 50%; top: -6%; width: max(1500px, 140vw); transform: translateX(-50%); opacity: 0.85; }
+.wv-x { will-change: transform; animation: wvDriftX 26s ease-in-out var(--wv-t, 0s) infinite alternate; }
+.wv-y { position: relative; will-change: transform; transform-origin: 50% 50%; animation: wvSway 9s ease-in-out var(--wv-t, 0s) infinite alternate; }
+.wv-svg { display: block; width: 100%; height: auto; overflow: visible; }
+.wv-svg path { stroke-width: 1.6px; vector-effect: non-scaling-stroke; }
+.wv-glint {
+  position: absolute; top: 0; bottom: 0; left: 0; width: 28%; overflow: hidden; will-change: transform;
+  -webkit-mask-image: linear-gradient(100deg, transparent 0%, #000 42%, #000 58%, transparent 100%);
+          mask-image: linear-gradient(100deg, transparent 0%, #000 42%, #000 58%, transparent 100%);
+  animation: wvGlint 10s linear var(--wv-t, 0s) infinite;
+}
+.wv-glint-in { width: 357.142857%; height: 100%; will-change: transform; animation: wvGlintIn 10s linear var(--wv-t, 0s) infinite; }
+@keyframes wvDriftX { from { transform: translate3d(-2.5%, 0, 0); } to { transform: translate3d(2.5%, 0, 0); } }
+@keyframes wvSway { from { transform: translate3d(0, -10px, 0) skewY(-0.8deg); } to { transform: translate3d(0, 10px, 0) skewY(0.8deg); } }
+/* The window (28% wide) travels from just left of the ribbon to just right of it; its content (the
+   ribbon's full width) counter-moves by the same distance with the same timing, so the lighter lines
+   stay exactly on the lines below: -0.28W + 0.28W = 0 at the start, 1W - 1W = 0 at the end. */
+@keyframes wvGlint { 0% { transform: translate3d(-100%, 0, 0); } 60%, 100% { transform: translate3d(357.142857%, 0, 0); } }
+@keyframes wvGlintIn { 0% { transform: translate3d(28%, 0, 0); } 60%, 100% { transform: translate3d(-100%, 0, 0); } }
 
 /* ---- reduced motion ----------------------------------------------------------------------------- */
 @media (prefers-reduced-motion: reduce) {
@@ -93,6 +104,6 @@ a.link, .tbl td a { text-underline-offset: 3px; transition: color 0.15s ease, te
   .tbl tr.is-clickable > td { transition: none !important; }
   :is(.btn, .home-task, .home-task-icon, .bloan, .pf-card, .arr-tile, .doc-row, .doc-chip, .bmethod, .bcontact, .kpi, .iconbtn, .filter-chip, .acc-quick, .mnav-item):hover { transform: none !important; }
   .home-task:hover .home-task-icon { transform: none !important; }
-  .wv .wv-drift, .wv .wv-line, .wv .wv-band { animation: none !important; }
-  .wv .wv-shine { display: none; }
+  .wv-x, .wv-y, .wv-glint, .wv-glint-in { animation: none !important; }
+  .wv-glint { display: none; }
 }

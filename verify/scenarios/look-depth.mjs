@@ -107,12 +107,21 @@ export default async function lookDepth(page, t) {
 
   // ---- Borrower background: the logo's 49 wave lines behind the column, decorative, moving.
   await section('waves', async () => {
-    const w = await page.evaluate(() => { const deco = document.querySelector('.bframe-deco'); const wv = deco?.querySelector('svg'); if (!wv) return null; return { hidden: deco.getAttribute('aria-hidden'), pointer: getComputedStyle(deco).pointerEvents, display: getComputedStyle(deco).display, lines: wv.querySelectorAll('path').length, running: document.getAnimations().filter((a) => a.playState === 'running' && wv.contains(a.effect?.target)).length }; });
+    const w = await page.evaluate(() => { const deco = document.querySelector('.bframe-deco'); const wv = deco?.querySelector('svg'); if (!wv) return null; return { hidden: deco.getAttribute('aria-hidden'), pointer: getComputedStyle(deco).pointerEvents, display: getComputedStyle(deco).display, lines: wv.querySelectorAll('path').length, running: document.getAnimations().filter((a) => a.playState === 'running' && deco.contains(a.effect?.target)).length, painted: document.getAnimations().filter((a) => wv.contains(a.effect?.target)).length }; });
     report.waves = w;
     if (!w) { fail('no wave background in the borrower frame'); return; }
     if (w.hidden !== 'true' || w.pointer !== 'none') fail(`the wave layer must be aria-hidden and ignore clicks: ${JSON.stringify(w)}`);
     if (w.display === 'none' || w.lines < 49) fail(`the wave layer is not showing the logo lines: ${JSON.stringify(w)}`);
     if (!w.running) fail('the wave lines do not move');
+    // Smooth, no shimmer: nothing inside the line drawing animates (only the layers around it move).
+    if (w.painted) fail(`${w.painted} animation(s) run inside the wave drawing (re-rasterising thin lines shimmers)`);
+    // The glint's lighter copy sits exactly on the lines (no double image) at several moments.
+    for (let k = 0; k < 4; k++) {
+      const off = await page.evaluate(() => { const base = document.querySelector('.bframe-deco .wv-svg:not(.wv-bright)'); const bright = document.querySelector('.bframe-deco .wv-bright'); if (!base || !bright) return null; const a = base.getBoundingClientRect(), b = bright.getBoundingClientRect(); return [Math.abs(a.left - b.left), Math.abs(a.top - b.top), Math.abs(a.width - b.width)]; });
+      if (!off) { fail('the glint copy is missing'); break; }
+      if (off.some((v) => v > 1)) { fail(`the glint copy is off the lines by ${off.map((v) => v.toFixed(1)).join('/')} px`); break; }
+      await t.sleep(700);
+    }
   });
 
   // ---- Reduced motion: nothing runs on Welcome or the waves; no hover lift.
@@ -122,7 +131,7 @@ export default async function lookDepth(page, t) {
     const running = await page.evaluate(() => { const w = document.querySelector('[data-testid="welcome"]'); return w ? document.getAnimations().filter((a) => a.playState === 'running' && w.contains(a.effect?.target)).length : -1; });
     report.reducedWelcomeRunning = running;
     if (running > 0) fail(`under reduced motion ${running} animation(s) still run on Welcome`);
-    const wavesRunning = await page.evaluate(() => { const wv = document.querySelector('.bframe-deco svg'); return wv ? document.getAnimations().filter((a) => a.playState === 'running' && wv.contains(a.effect?.target)).length : -1; });
+    const wavesRunning = await page.evaluate(() => { const deco = document.querySelector('.bframe-deco'); return deco ? document.getAnimations().filter((a) => a.playState === 'running' && deco.contains(a.effect?.target)).length : -1; });
     report.reducedWavesRunning = wavesRunning;
     if (wavesRunning > 0) fail(`under reduced motion ${wavesRunning} wave animation(s) still run`);
     await page.setViewport({ width: 1440, height: 900, deviceScaleFactor: 1 });

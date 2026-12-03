@@ -61,37 +61,38 @@ const el = (name, attrs = {}) => {
   for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, String(v));
   return n;
 };
+const div = (cls, ...kids) => { const d = document.createElement('div'); d.className = cls; d.append(...kids); return d; };
 
-/** One group of the 49 lines; fill="none" is an attribute so it holds in every copy. */
-function lineGroup(cls) {
-  const g = el('g', { class: cls });
-  LOGO_WAVES.forEach(([stroke, d], i) => {
-    const p = el('path', { class: 'wv-line', fill: 'none', stroke, d });
-    p.style.setProperty('--i', String(i));
-    g.appendChild(p);
-  });
-  return g;
+/** A colour mixed toward white by t (0..1): the glint's lighter copy of each line. */
+export function lighten(hex, t) {
+  const n = parseInt(hex.slice(1), 16);
+  const mix = (c) => Math.round(c + (255 - c) * t).toString(16).padStart(2, '0');
+  return `#${mix(n >> 16)}${mix((n >> 8) & 255)}${mix(n & 255)}`.toUpperCase();
+}
+
+/** The 49 lines as one static SVG (drawn once; nothing inside it animates). */
+function linesSvg(cls, colour = (c) => c) {
+  const svg = el('svg', { class: cls, viewBox: '-62 -4 222 164', 'aria-hidden': 'true', focusable: 'false' });
+  for (const [stroke, d] of LOGO_WAVES) svg.appendChild(el('path', { fill: 'none', stroke: colour(stroke), d }));
+  return svg;
 }
 
 /**
- * The borrower background: the lines ripple (each a little behind the one above), the ribbon drifts,
- * and a second copy, masked by a moving band, makes the colours glint. Decorative: aria-hidden,
- * no pointer events (CSS), motion off under prefers-reduced-motion (v2-depth.css).
+ * The borrower background. The lines are drawn once and only moved as a whole on the GPU
+ * (translate/skew of HTML layers), so thin lines never re-rasterise mid-motion (no shimmer):
+ *   .wv-x  slow sideways drift      .wv-y  gentle up-down sway with a slight skew (the "flow")
+ *   .wv-glint  a soft window that sweeps across, holding a lighter copy of the lines; its inner
+ *   layer counter-moves by exactly the same distance, so the copy stays on the lines.
+ * Decorative: aria-hidden, no pointer events; motion off under prefers-reduced-motion (v2-depth.css).
  */
 export function logoWaves() {
-  const svg = el('svg', { class: 'wv', viewBox: '-62 -4 222 164', 'aria-hidden': 'true', focusable: 'false' });
+  const root = div('wv',
+    div('wv-x',
+      div('wv-y',
+        linesSvg('wv-svg'),
+        div('wv-glint', div('wv-glint-in', linesSvg('wv-svg wv-bright', (c) => lighten(c, 0.55)))))));
+  root.setAttribute('aria-hidden', 'true');
   // Phase from page time, so a re-rendered frame continues the motion instead of restarting it.
-  svg.style.setProperty('--wv-t', `${(-performance.now() / 1000).toFixed(2)}s`);
-  const defs = el('defs');
-  const grad = el('linearGradient', { id: 'wv-g', x1: 0, x2: 1, y1: 0, y2: 0 });
-  [['0', '#000'], ['.5', '#fff'], ['1', '#000']].forEach(([offset, color]) => grad.appendChild(el('stop', { offset, 'stop-color': color })));
-  const mask = el('mask', { id: 'wv-m', maskUnits: 'userSpaceOnUse', x: -62, y: -4, width: 222, height: 164 });
-  mask.appendChild(el('rect', { class: 'wv-band', x: -62, y: -30, width: 70, height: 230, fill: 'url(#wv-g)' }));
-  defs.append(grad, mask);
-  const drift = el('g', { class: 'wv-drift' });
-  const shine = lineGroup('wv-shine');
-  shine.setAttribute('mask', 'url(#wv-m)');
-  drift.append(lineGroup('wv-lines'), shine);
-  svg.append(defs, drift);
-  return svg;
+  root.style.setProperty('--wv-t', `${(-performance.now() / 1000).toFixed(2)}s`);
+  return root;
 }

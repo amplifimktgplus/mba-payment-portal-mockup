@@ -17,6 +17,9 @@ export default async function borrowersList(page, t) {
   for (const w of [1440, 768, 375]) {
     await page.setViewport({ width: w, height: 900, deviceScaleFactor: 1 });
     await t.settle();
+    // Measure the settled page: the page's entrance rise scales it briefly, and under load a
+    // measurement could land mid-animation (seen once at 375 px: 100×43.x px).
+    await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running' || a.effect?.getTiming().iterations === Infinity), { timeout: 3000, polling: 50 }).catch(() => {});
     const boxes = await page.$$eval(QUICK.map((id) => `[data-testid="${id}"]`).join(','), (els) => els.map((el) => {
       const r = el.getBoundingClientRect();
       return { id: el.dataset.testid, w: r.width, h: r.height, radius: parseFloat(getComputedStyle(el).borderTopLeftRadius) };
