@@ -1,0 +1,98 @@
+/* v2-depth.css — depth, texture, hover and the borrower background (design amendment 2026-12-03,
+   the user's picks from the design preview: Depth "A · Soft" and the logo-wave background).
+   Imported last so it layers on Graphite. Grain sits on the canvas and graphite panels only, never
+   under text on light cards; card and text colours are unchanged. Hover and state transitions
+   150–200 ms. Everything moving is off under prefers-reduced-motion. */
+
+:root {
+  --gr-grain: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .07  0 0 0 0 .08  0 0 0 0 .11  0 0 0 .07 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  --gr-grain-dark: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .05 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  /* The panel's top-left sheen: an opaque lighter graphite (what 7% white over #252A37 gives), so
+     the text-contrast gate reads the real background instead of a translucent white stop. */
+  --gr-sheen: radial-gradient(120% 90% at 0% 0%, #343945, rgba(52, 57, 69, 0) 60%);
+  --gr-elev-1: 0 1px 2px rgba(17, 20, 27, 0.06), 0 6px 16px -10px rgba(17, 20, 27, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  --gr-elev-2: 0 3px 8px rgba(17, 20, 27, 0.07), 0 16px 32px -16px rgba(17, 20, 27, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.75);
+  --gr-elev-panel: 0 22px 44px -26px rgba(17, 20, 27, 0.62), 0 2px 6px rgba(17, 20, 27, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  --gr-elev-btn: 0 6px 14px -9px rgba(17, 20, 27, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  --gr-elev-btn-hover: 0 12px 22px -11px rgba(17, 20, 27, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  --gr-elev-small: 0 8px 16px -12px rgba(17, 20, 27, 0.5);
+  --gr-lift: -2px;
+  --gr-t: 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+  /* Welcome "Verified" (v2-borrower.css) */
+  --gr-verified: #3DDC97;
+  --gr-verified-text: #B8F0D6;
+  --gr-verified-disc: rgba(61, 220, 151, 0.12);
+  --gr-verified-ring: rgba(61, 220, 151, 0.55);
+  --gr-welcome-spot: rgba(91, 33, 214, 0.55);
+  --gr-welcome-halo: rgba(143, 216, 255, 0.16);
+}
+
+/* ---- texture --------------------------------------------------------------------------------- */
+body {
+  background-image: var(--gr-grain), var(--gr-page);
+  background-repeat: repeat, no-repeat;
+  background-color: var(--gr-canvas);
+}
+.hdr { background-image: var(--gr-grain-dark); box-shadow: 0 8px 22px -14px rgba(17, 20, 27, 0.6); }
+.mnav { box-shadow: 1px 0 0 var(--gr-line), 10px 0 26px -22px rgba(17, 20, 27, 0.4); }
+:is(.gr-panel, .home-hero):not(.bwelcome) {
+  background: var(--gr-grain-dark), var(--gr-sheen), var(--gr-panel);
+  box-shadow: var(--gr-elev-panel);
+}
+
+/* ---- depth at rest ----------------------------------------------------------------------------- */
+:is(.card, .kpi, .bloan, .pf-card, .arr-tile, .doc-row, .bmethod, .bcard, .home-tour) { box-shadow: var(--gr-elev-1); }
+:is(.gsearch-panel, .notif-panel, .modal, .toast) { box-shadow: var(--gr-shadow-pop), inset 0 1px 0 rgba(255, 255, 255, 0.7); }
+
+/* ---- hover: V1's lifts and shadows, in Graphite ------------------------------------------------ */
+:is(.btn, .home-task, .bloan, .pf-card, .arr-tile, .doc-row, .doc-chip, .bmethod, .bcontact, .kpi, .iconbtn, .filter-chip, .acc-quick, .mnav-item, .mdock-item, .gsearch-item, .notif-item, .home-attn-item, .seg-btn, .tab) {
+  transition: transform var(--gr-t), box-shadow var(--gr-t), background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+.btn-primary { box-shadow: var(--gr-elev-btn); }
+.btn-primary:hover:not(:disabled) { transform: translateY(-1px); box-shadow: var(--gr-elev-btn-hover); }
+:is(.btn-secondary, .btn-ghost):hover:not(:disabled) { transform: translateY(-1px); box-shadow: var(--gr-elev-small); }
+.btn:active:not(:disabled) { transform: translateY(1px); box-shadow: none; transition-duration: 0.08s; }
+
+:is(.bloan, .pf-card, .arr-tile, .doc-row, .bmethod, .kpi):hover { transform: translateY(var(--gr-lift)); box-shadow: var(--gr-elev-2); }
+.bloan:hover { border-color: var(--gr-outline); }
+.home-task:hover { transform: translateY(var(--gr-lift)); box-shadow: 0 18px 34px -18px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.1); border-color: rgba(255, 255, 255, 0.28); }
+.home-task.is-featured:hover { box-shadow: 0 20px 40px -16px rgba(91, 33, 214, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.2); }
+.home-task .home-task-icon { transition: transform var(--gr-t); }
+.home-task:hover .home-task-icon { transform: scale(1.08); }
+.home-attn-item:hover { background: var(--gr-surface-2); box-shadow: inset 3px 0 0 var(--gr-accent); }
+:is(.iconbtn, .doc-chip, .filter-chip, .acc-quick, .bcontact):hover { transform: translateY(-1px); box-shadow: var(--gr-elev-small); }
+.mnav-item:not(.is-on):hover { transform: translateX(3px); }
+.mnav-item.is-on { box-shadow: 0 8px 18px -12px rgba(17, 20, 27, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.1); }
+.tbl tr.is-clickable > td { transition: background-color 0.15s ease, box-shadow 0.15s ease; }
+.tbl tr.is-clickable:hover > td { background: var(--gr-surface-2); }
+.tbl tr.is-clickable:hover > td:first-child { box-shadow: inset 3px 0 0 var(--gr-accent); }
+a.link, .tbl td a { text-underline-offset: 3px; transition: color 0.15s ease, text-decoration-color 0.15s ease; }
+
+/* ---- borrower background: the logo's wave lines (src/ui/logo-waves.js) ------------------------
+   Behind the borrower column only (.bframe-deco: aria-hidden, no pointer events). Faint, fading out
+   above the footer; the lines ripple one after another, the ribbon drifts, a light band glints.
+   --wv-t carries the page time, so a re-rendered frame continues the motion. */
+.bframe-deco {
+  display: block; overflow: hidden; background: none; pointer-events: none;
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 58%, transparent 90%);
+          mask-image: linear-gradient(to bottom, #000 0%, #000 58%, transparent 90%);
+}
+.bframe-deco::after { display: none; }
+.wv { position: absolute; left: 50%; top: -4%; width: max(1500px, 140vw); height: auto; transform: translateX(-50%); opacity: 0.55; overflow: visible; }
+.wv .wv-drift { transform-box: view-box; transform-origin: 50% 50%; animation: wvDrift 28s ease-in-out var(--wv-t, 0s) infinite alternate; }
+.wv .wv-line { stroke-width: 1.15px; vector-effect: non-scaling-stroke; transform-box: fill-box; animation: wvRipple 7s ease-in-out infinite; animation-delay: calc(var(--wv-t, 0s) + var(--i) * -0.16s); }
+.wv .wv-shine { filter: brightness(1.9) saturate(1.25); }
+.wv .wv-band { animation: wvBand 9s linear var(--wv-t, 0s) infinite; }
+@keyframes wvDrift { from { transform: translate(-1.5%, 0) rotate(-1.5deg) scale(1); } to { transform: translate(1.5%, -2%) rotate(1.5deg) scale(1.05); } }
+@keyframes wvRipple { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-1.6px); } }
+@keyframes wvBand { 0% { transform: translateX(-90px) skewX(-18deg); } 55%, 100% { transform: translateX(260px) skewX(-18deg); } }
+
+/* ---- reduced motion ----------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  :is(.btn, .home-task, .home-task-icon, .bloan, .pf-card, .arr-tile, .doc-row, .doc-chip, .bmethod, .bcontact, .kpi, .iconbtn, .filter-chip, .acc-quick, .mnav-item, .mdock-item, .gsearch-item, .notif-item, .home-attn-item, .seg-btn, .tab),
+  .tbl tr.is-clickable > td { transition: none !important; }
+  :is(.btn, .home-task, .home-task-icon, .bloan, .pf-card, .arr-tile, .doc-row, .doc-chip, .bmethod, .bcontact, .kpi, .iconbtn, .filter-chip, .acc-quick, .mnav-item):hover { transform: none !important; }
+  .home-task:hover .home-task-icon { transform: none !important; }
+  .wv .wv-drift, .wv .wv-line, .wv .wv-band { animation: none !important; }
+  .wv .wv-shine { display: none; }
+}

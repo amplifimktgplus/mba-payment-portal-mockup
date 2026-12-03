@@ -14,6 +14,7 @@ import { installLayoutListeners, resetLayoutUi } from '../mba/layout.js';
 import { bui } from '../borrower/parts.js';
 import { playSplash } from '../ui/splash.js';
 import { startTour, stopTour, resetTourFlags } from '../ui/tour.js';
+import { logoWaves } from '../ui/logo-waves.js';
 
 export const LOGO_WHITE_URL = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(logoWhiteSvg)}`;
 
@@ -210,10 +211,10 @@ export function switchView(ctx, view) {
   ctx.router.go(s.lastRoute[view] || (view === 'mba' ? '#/m/home' : '#/b'));
 }
 
-/** Navy brand backdrop + centred ~520px column for borrower screens. */
+/** Borrower backdrop (V2: the logo's wave lines, moving; v2-depth.css) + centred ~520px column. */
 export function borrowerFrame(contentEl) {
   return h('div', { class: 'bframe', testid: 'borrower-frame' },
-    h('div', { class: 'bframe-deco', attrs: { 'aria-hidden': 'true' } }),
+    h('div', { class: 'bframe-deco', attrs: { 'aria-hidden': 'true' } }, logoWaves()),
     h('main', { class: 'bcol', id: 'main', attrs: { tabindex: '-1' } }, contentEl),
     h('p', { class: 'bframe-legal' }, `${LEGAL_NAME} · Demo`));
 }

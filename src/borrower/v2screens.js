@@ -30,6 +30,21 @@ function primaryLabel(d) {
   return 'See my account';
 }
 
+/**
+ * Welcome's check (design amendment 2026-12-03, the user's pick "Verified"): a ring and a tick that
+ * draw themselves, then a ripple (v2-borrower.css). Decorative: the heading says it in words.
+ */
+function verifiedBadge() {
+  const NS = 'http://www.w3.org/2000/svg';
+  const el = (name, attrs) => { const n = document.createElementNS(NS, name); for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v); return n; };
+  const svg = el('svg', { viewBox: '0 0 84 84', 'aria-hidden': 'true', focusable: 'false' });
+  svg.append(
+    el('circle', { class: 'disc', cx: '42', cy: '42', r: '36' }),
+    el('circle', { class: 'ring', cx: '42', cy: '42', r: '37', transform: 'rotate(-90 42 42)' }),
+    el('path', { class: 'tick', d: 'M27 43 l10 10 l20 -22' }));
+  return h('div', { class: 'bwelcome-badge', attrs: { 'aria-hidden': 'true' } }, svg);
+}
+
 function WELCOME(ctx, d) {
   const { store, actions } = ctx;
   const several = d.loanCount >= 2;
@@ -37,8 +52,9 @@ function WELCOME(ctx, d) {
     cls: 'bcard-welcome',
     body: h('div', { class: ['bwelcome', 'gr-panel'], testid: 'welcome', dataset: { primary: d.primary } },
       bhead({
-        mark: h('img', { class: 'bwelcome-logo', src: LOGO_URL, alt: '', width: 72, height: 72 }),
-        title: `Welcome, ${d.firstName}. You’re verified.`,
+        mark: [h('img', { class: 'bwelcome-logo', src: LOGO_URL, alt: '', width: 44, height: 44 }), verifiedBadge()],
+        // Two beats on screen; the heading's text stays the one sentence "Welcome, Juan. You’re verified."
+        title: [h('span', { class: 'bwelcome-l1' }, `Welcome, ${d.firstName}.`), ' ', h('span', { class: 'bwelcome-l2' }, 'You’re verified.')],
         lead: several ? `You have ${d.loanCount} loans with MBA.` : 'Your payment plan is ready.',
       }),
       h('div', { class: 'bactions bwelcome-actions' },
