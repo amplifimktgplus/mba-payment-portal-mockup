@@ -9,6 +9,8 @@ verify/shots/
 verify/*-output.txt
 verify/REPORT.md
 verify/shots-v2/
+verify/shots-v3*/
+verify/shots-v4/
 verify/REPORT-v2.md
 
 # Local-only working material

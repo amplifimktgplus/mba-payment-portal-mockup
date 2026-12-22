@@ -1,0 +1,78 @@
+/* v3-portal.css: the landing page and the presenter's Data flow panel. Graphite properties only. */
+
+/* ---- header ------------------------------------------------------------------------------- */
+.hdr .btn-on-dark { min-height: 44px; }
+
+/* ---- landing ------------------------------------------------------------------------------ */
+.bcol:has(.land) { max-width: 1080px; }
+.bframe:has(.land) .wv { opacity: 0.38; } /* the headline sits straight on the waves */
+.land { display: flex; flex-direction: column; gap: 56px; }
+.land-top { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 56px; align-items: center; padding-top: 24px; }
+.land-h1 { font-size: clamp(32px, 4.4vw, 50px); line-height: 1.08; letter-spacing: -0.025em; font-weight: 700; text-transform: none; color: var(--gr-text); text-wrap: balance; outline-offset: 6px; }
+.land-lead { margin-top: 20px; max-width: 46ch; font-size: 18px; line-height: 1.6; color: var(--gr-text); }
+.land-h2 { font-size: 22px; line-height: 1.25; letter-spacing: -0.01em; font-weight: 700; text-transform: none; color: var(--gr-text); }
+.land-h3 { font-size: 17px; line-height: 1.35; letter-spacing: 0; font-weight: 700; text-transform: none; color: var(--gr-text); }
+
+.land-steps, .land-pay { display: flex; flex-direction: column; gap: 20px; }
+.land-steplist {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; padding: 0; list-style: none;
+  background: var(--gr-card); border: 1px solid var(--gr-line); border-radius: var(--gr-radius-panel);
+}
+.land-step { padding: 28px; }
+.land-step + .land-step { border-left: 1px solid var(--gr-line); }
+.land-num { display: grid; place-items: center; width: 36px; height: 36px; margin-bottom: 16px; border-radius: 50%; background: var(--gr-graphite); color: var(--gr-white); font-weight: 700; }
+.land-step p, .land-note p { margin-top: 8px; font-size: 15px; line-height: 1.55; color: var(--gr-muted); }
+
+.land-methods { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.land-method {
+  display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 18px 8px 14px;
+  background: var(--gr-white); border: 1px solid var(--gr-line); border-radius: 14px; text-align: center;
+}
+.land-method-name { font-size: 13px; font-weight: 600; color: var(--gr-text); }
+
+.land-foot { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 48px; padding: 28px; background: var(--gr-card); border: 1px solid var(--gr-line); border-radius: var(--gr-radius-panel); }
+.land-note { display: flex; gap: 16px; align-items: flex-start; }
+.land-note > .icon { flex: none; margin-top: 1px; color: var(--gr-accent); }
+.land-note .tag, .land-note .btn { margin-top: 14px; }
+
+@media (max-width: 860px) {
+  .land { gap: 44px; }
+  .land-top { grid-template-columns: minmax(0, 1fr); gap: 28px; padding-top: 0; }
+  .land-steplist { grid-template-columns: minmax(0, 1fr); }
+  .land-step { display: grid; grid-template-columns: 36px minmax(0, 1fr); column-gap: 16px; padding: 20px; }
+  .land-step + .land-step { border-left: 0; border-top: 1px solid var(--gr-line); }
+  .land-num { grid-row: 1 / span 2; margin: 0; }
+  .land-methods { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .land-foot { grid-template-columns: minmax(0, 1fr); gap: 28px; padding: 20px; }
+}
+
+/* ---- Data flow (presenter only) ------------------------------------------------------------ */
+.flow-resolve { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+.flow {
+  position: fixed; top: 0; right: 0; bottom: 0; z-index: 820; width: min(380px, 100vw);
+  display: flex; flex-direction: column; overflow-y: auto; overscroll-behavior: contain;
+  background: var(--gr-card); color: var(--gr-text); border-left: 1px solid var(--gr-line); box-shadow: var(--gr-shadow-pop);
+}
+.flow-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; padding: 20px 20px 12px; }
+.flow-title { font-size: 22px; letter-spacing: -0.01em; text-transform: none; }
+.flow-saved { display: flex; align-items: center; gap: 10px; margin: 0 20px 8px; padding: 12px 14px; border-radius: 12px; background: var(--tone-ok-bg); color: var(--tone-ok); font-size: 14px; }
+.flow-list { margin: 0; padding: 0 20px 24px; list-style: none; }
+.flow-item { padding: 14px 0; border-top: 1px solid var(--gr-line); }
+.flow-item:first-child { border-top: 0; }
+.flow-route { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--gr-accent); }
+.flow-name { margin-top: 3px; font-size: 15px; font-weight: 700; }
+.flow-detail, .flow-empty { margin-top: 2px; font-size: 14px; line-height: 1.5; color: var(--gr-muted); }
+.flow-empty { padding: 12px 20px; }
+/* Wide screens: the portal moves over, so the presenter can click through with the panel open. */
+@media (min-width: 1100px) {
+  .flow-open .shell-top, .flow-open #view { margin-right: 380px; }
+  .flow-open .toast-root { right: calc(380px + var(--space-4)); }
+}
+/* The panel narrows the page without narrowing the viewport, so the landing page stacks here too. */
+@media (min-width: 861px) and (max-width: 1400px) {
+  .flow-open .land-top { grid-template-columns: minmax(0, 1fr); gap: 28px; }
+  .flow-open .land-methods { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+/* ---- footer links: 44px at every width ----------------------------------------------------- */
+.bfoot-link { min-height: 44px; display: inline-flex; align-items: center; }

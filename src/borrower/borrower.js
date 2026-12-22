@@ -83,10 +83,10 @@ function focusOnScreenChange(screen, root) {
 
 export function renderBorrower(ctx) {
   const { screen, data } = ctx.actions.borrowerScreen(ctx.store.get());
-  const render = SCREENS[screen] || SCREENS.B0;
+  const render = ctx.screens?.[screen] || SCREENS[screen] || SCREENS.B0; // ctx.screens: V3's own landing page
   const root = h('div', { class: ['bscreen', `bscreen-${screen}`], dataset: { screen }, testid: 'borrower-screen' },
     render(ctx, data || {}),
-    bfooter());
+    bfooter(ctx.credit?.()));
 
   if (screen === 'B5' || screen === 'B6') armProviderTimers(ctx, screen, data || {});
   if (screen === 'B2') queueMicrotask(() => startOtpTicker(ctx));

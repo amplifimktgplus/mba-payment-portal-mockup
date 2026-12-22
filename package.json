@@ -6,10 +6,14 @@
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
+    "build:v3": "node build.mjs --entry src/portal/main.js --css src/styles/portal.css --out dist/v3/index.html --title \"MBA CONSULT · Payment Portal (Demo)\" --forbid src/mba/",
+    "e2e:v3": "node verify/e2e.mjs --file dist/v3/index.html",
     "test": "node --test test/",
     "e2e": "node verify/e2e.mjs",
     "build:options": "node build-options.mjs",
-    "check:options": "node verify/options-check.mjs"
+    "check:options": "node verify/options-check.mjs",
+    "build:v3-a": "node build.mjs --entry src/portal/conceptA.js --css src/styles/concept-a.css --out dist/v3-a/index.html --title \"MBA CONSULT · Payment Portal · Concept A (Demo)\" --forbid src/mba/",
+    "build:v3-b": "node build.mjs --entry src/portal/conceptB.js --css src/styles/concept-b.css --out dist/v3-b/index.html --title \"MBA CONSULT · Payment Portal · Concept B (Demo)\" --forbid src/mba/"
   },
   "devDependencies": {
     "esbuild": "0.24.2",

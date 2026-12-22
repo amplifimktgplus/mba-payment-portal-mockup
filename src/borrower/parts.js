@@ -108,13 +108,15 @@ export function openSupport(variant = 'general') {
 }
 
 /** Footer under every screen: legal name, Privacy Policy, Code of Conduct, DEMO. */
-export function bfooter() {
+/** credit: an extra last line, e.g. who powers the portal (V4). */
+export function bfooter(credit = null) {
   return h('footer', { class: 'bfoot', testid: 'b-footer' },
     h('div', { class: 'bfoot-legal' }, LEGAL_NAME),
     h('nav', { class: 'bfoot-links', attrs: { 'aria-label': 'Legal' } },
       link('Privacy Policy', PRIVACY_URL, { external: true, testid: 'privacy-link', cls: 'bfoot-link' }),
       link('Code of Conduct', CONDUCT_URL, { external: true, testid: 'conduct-link', cls: 'bfoot-link' }),
-      h('span', { class: 'bfoot-demo' }, 'DEMO')));
+      h('span', { class: 'bfoot-demo' }, 'DEMO')),
+    credit);
 }
 
 // --------------------------------------------------------------------------------------------

@@ -12,11 +12,12 @@ const LOGO_URL = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(logoWhit
 const HOLD_MS = 1750; // when the exit starts
 const EXIT_MS = 700; // a little longer than the .splash.is-out transition (0.65 s)
 
-function wanted() {
+function wanted(remember) {
   const q = new URLSearchParams(window.location.search);
   if (q.has('splash')) return q.get('splash') !== '0';
   if (navigator.webdriver) return false;
   if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return false;
+  if (!remember) return true; // V3 saves nothing in the browser
   try {
     if (window.sessionStorage.getItem(SEEN_KEY)) return false;
   } catch { /* storage blocked: show it */ }
@@ -30,11 +31,14 @@ function el(tag, cls, text) {
   return n;
 }
 
-/** Shows the intro over the app. Returns true when it started. */
-export function playSplash({ force = false } = {}) {
-  if (!force && !wanted()) return false;
+/**
+ * Shows the intro over the app. Returns true when it started. remember: false (V3) neither reads nor
+ * writes the "seen" flag, so nothing is saved in the browser.
+ */
+export function playSplash({ force = false, remember = true, tagline = 'Collections & Payments' } = {}) {
+  if (!force && !wanted(remember)) return false;
   if (document.querySelector('.splash')) return false;
-  try { window.sessionStorage.setItem(SEEN_KEY, '1'); } catch { /* fine */ }
+  if (remember) try { window.sessionStorage.setItem(SEEN_KEY, '1'); } catch { /* fine */ }
 
   const root = el('div', 'splash');
   root.dataset.testid = 'splash';
@@ -45,7 +49,7 @@ export function playSplash({ force = false } = {}) {
   logo.alt = '';
   const line = el('div', 'splash-line');
   line.append(el('span'));
-  center.append(logo, el('div', 'splash-word', 'MBA CONSULT'), line, el('div', 'splash-sub', 'Collections & Payments'));
+  center.append(logo, el('div', 'splash-word', 'MBA CONSULT'), line, el('div', 'splash-sub', tagline));
   root.append(el('div', 'splash-glow'), center);
   document.body.append(root);
 

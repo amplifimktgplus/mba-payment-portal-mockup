@@ -105,7 +105,8 @@ function progressBlock(ctx, d, { title, right = null, currentSeq = null, testid 
 // =============================================================================================
 // B0 — Start (no link context)
 
-function B0(ctx) {
+/** The reference-number form (B0). Shared with V3's landing page (src/portal/landing.js). */
+export function refForm(ctx) {
   const ui = bui();
   const ref = input({
     name: 'ref', value: ui.refValue, placeholder: 'MBA-REF-2026-000000', testid: 'ref-input', cls: 'bref-input num',
@@ -130,11 +131,14 @@ function B0(ctx) {
     if (r.ok) smsToast(r);
     else toast(r.message, { kind: 'warn' });
   });
+  return form;
+}
 
+function B0(ctx) {
   return bcard(ctx, {
     body: [
       bhead({ eyebrow: 'Payment portal', title: 'Pay your arrangement securely', lead: 'Enter your reference number to get started. For your privacy, we’ll ask you to confirm it’s you with a one-time code before showing any details.' }),
-      form,
+      refForm(ctx),
       h('ul', { class: 'btrust' },
         h('li', {}, icon('shield', { size: 18 }), h('span', {}, 'Your details stay private until you verify')),
         h('li', {}, icon('phoneDevice', { size: 18 }), h('span', {}, 'A 6-digit code is sent by text message')),
@@ -555,7 +559,7 @@ function B6(ctx, d) {
       h('p', { class: 'bdemo-note', testid: 'pending-demo-note' }, tag('DEMO', { tone: 'brand' }),
         h('span', {}, auto
           ? `This payment confirms on its own in about ${Math.round(POLICIES.pendingDelayMs / 1000)} seconds.`
-          : 'Resolve it from MBA view → Payments → Simulate webhook.')),
+          : ctx.portal ? 'Confirm it from Demo tools.' : 'Resolve it from MBA view → Payments → Simulate webhook.')),
     ],
   });
 }

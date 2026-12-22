@@ -1,0 +1,53 @@
+/* concept-shared.css: what both redesign concepts use: the full-width landing frame, scroll reveals and the
+   phone picture (src/portal/conceptParts.js). */
+.bcol:has(:is(.ca, .cb)) { max-width: none; width: 100%; padding-left: 0; padding-right: 0; padding-top: 0; }
+.bframe:has(:is(.ca, .cb)) { overflow: visible; padding-left: 0; padding-right: 0; padding-top: 0; }
+.bframe:has(:is(.ca, .cb)) .bframe-deco { display: none; }
+.view:has(:is(.ca, .cb)) { overflow-x: clip; }
+.bcol.mba-anim-rise:has(:is(.cb, .cc)) { animation: none; } /* a transform here would break the pinned sections and the fixed waves */
+:is(.ca, .cb) p { text-wrap: pretty; }
+:is(.ca, .cb) :is(h1, h2, h3) { text-transform: none; text-wrap: balance; }
+
+[data-fx] { transition: opacity 0.7s cubic-bezier(0.22, 1, 0.36, 1) calc(var(--i, 0) * 90ms), transform 0.7s cubic-bezier(0.22, 1, 0.36, 1) calc(var(--i, 0) * 90ms); }
+[data-fx].fx-wait { opacity: 0; transform: translateY(34px); }
+
+/* ---- phone ---------------------------------------------------------------------------------- */
+.ph {
+  position: relative; width: 290px; height: 590px; padding: 11px; border-radius: 46px; color: #11141B;
+  background: linear-gradient(145deg, #4A5163, #1C2029 30%, #11141B);
+  box-shadow: inset 0 0 0 1.5px #6B7387, 0 50px 80px -30px rgba(6, 13, 28, 0.75);
+  display: flex; flex-direction: column;
+}
+.ph-top { display: flex; align-items: center; gap: 8px; padding: 18px 18px 14px; border-radius: 35px 35px 0 0; background: #1C2029; color: #FFFFFF; font-size: 13px; font-weight: 600; }
+.ph-top img { width: 26px; height: 26px; }
+.ph-top em { margin-left: auto; padding: 2px 8px; border-radius: 99px; background: #3B4354; font-size: 11px; font-style: normal; font-weight: 600; }
+.ph-view { position: relative; flex: 1; overflow: hidden; border-radius: 0 0 35px 35px; background: #F1F2F5; }
+.ph-screen { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 14px; padding: 18px 16px; opacity: 0; visibility: hidden; transform: translateX(26px); transition: opacity 0.35s, transform 0.5s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s 0.35s; }
+.ph-screen.is-on { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
+.ph-title { font-size: 19px; font-weight: 700; letter-spacing: -0.01em; }
+.ph p.ph-text { font-size: 13px; line-height: 1.5; color: #4A5163; }
+.ph-due { display: flex; flex-direction: column; gap: 6px; padding: 18px; border-radius: 20px; background: linear-gradient(120deg, #5B21D6, #2D5BC4); color: #FFFFFF; font-size: 12px; font-weight: 500; }
+.ph-due strong { font-size: 30px; line-height: 1.1; letter-spacing: -0.02em; }
+.ph-bar { height: 6px; margin-top: 6px; border-radius: 9px; background: rgba(255, 255, 255, 0.28); overflow: hidden; }
+.ph-bar i { display: block; width: 34%; height: 100%; border-radius: 9px; background: #9FD9FF; }
+.ph-btn { padding: 14px; border-radius: 99px; background: #1C2029; color: #FFFFFF; font-size: 14px; font-weight: 700; text-align: center; }
+.ph-card { padding: 6px 14px; border-radius: 16px; background: #FFFFFF; }
+.ph-label { padding: 10px 0 4px; font-size: 13px; font-weight: 700; }
+.ph-row { display: flex; justify-content: space-between; padding: 11px 0; font-size: 12.5px; color: #4A5163; }
+.ph-row + .ph-row { border-top: 1px solid #E3E6EB; }
+.ph-row b { color: #11141B; }
+.ph-row.is-ok b { color: #0A5A3C; }
+.ph-bubble { display: flex; flex-direction: column; gap: 6px; padding: 16px; border-radius: 20px 20px 20px 6px; background: #FFFFFF; font-size: 13px; line-height: 1.45; color: #4A5163; }
+.ph-bubble b { color: #11141B; }
+.ph-bubble i { margin-top: 6px; color: #4B0096; font-style: normal; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.ph-qr { display: grid; place-items: center; gap: 12px; margin-top: 8px; padding: 26px 16px; border-radius: 20px; background: #E9DFF6; color: #4B0096; font-size: 13px; font-weight: 600; }
+.ph-code { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin: 6px 0; }
+.ph-code span { display: grid; place-items: center; height: 50px; border: 1.5px solid #7D8494; border-radius: 10px; background: #FFFFFF; font-size: 20px; }
+.ph-done { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 26px 0 12px; text-align: center; }
+.ph-done strong { font-size: 28px; letter-spacing: -0.02em; }
+.ph-tick { display: grid; place-items: center; width: 84px; height: 84px; margin-bottom: 6px; border-radius: 50%; background: #0A5A3C; color: #FFFFFF; }
+@media (prefers-reduced-motion: no-preference) {
+  .ph-screen.is-on .ph-code b { animation: phPop 0.35s calc(0.35s + var(--i) * 0.13s) both; }
+  .ph-screen.is-on .ph-tick { animation: phPop 0.6s 0.15s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+}
+@keyframes phPop { from { opacity: 0; scale: 0.4; } }

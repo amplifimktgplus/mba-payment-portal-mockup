@@ -3,7 +3,7 @@
 //   email app."
 // - Lists the emails this demo sent to that person (selectors.inboxEmails: email deliveries on the
 //   requests of every loan of the person, newest first), and shows the chosen one (the newest by
-//   default) with V1's message preview (accounts.js messagePreview): from "MBA CONSULT (demo
+//   default) with V1's message preview (ui/messagePreview.js): from "MBA CONSULT (demo
 //   sender)", subject "Your payment arrangement", the QR and the link. Like the email it is, it shows
 //   no creditor, amount or reference (design C12, V3 §9.2).
 // - The email's button (inbox-open) opens the link inside the demo: #/b/t/<token>.
@@ -15,7 +15,7 @@ import { h, btn, icon, memo, fmtDate, fmtDateTime } from '../ui/kit.js';
 import { BRAND } from '../core/config.js';
 import { DEMO_TODAY, phtDate } from '../core/clock.js';
 import { inboxEmails } from '../core/selectors.js';
-import { messagePreview } from '../mba/accounts.js';
+import { messagePreview } from '../ui/messagePreview.js';
 
 const DEFAULT_ACCOUNT = 'ac_juan';
 const SENDER = `${BRAND} (demo sender)`;
@@ -29,7 +29,7 @@ const when = (at) => (phtDate(at) === DEMO_TODAY ? fmtDateTime(at).split(', ').p
 
 /** The open email: V1's preview, with its button made real (it opens the link in the demo). */
 function openEmail(ctx, state, e) {
-  const mail = messagePreview(ctx, state.accounts[e.accountId], 'email', e.url);
+  const mail = messagePreview(ctx, state.accounts[e.accountId], 'email', e.token && ctx.linkFor ? ctx.linkFor(e.token) : e.url); // linkFor: a link a real phone can open
   mail.querySelector('.lp-note')?.remove(); // MBA staff's note under the preview, not part of the email
   const go = btn('View your payment arrangement', {
     variant: 'primary', testid: 'inbox-open', cls: 'binbox-open', disabled: !e.token,
@@ -70,7 +70,7 @@ export function renderInbox(ctx, query = {}) {
   const empty = h('div', { class: 'binbox-empty', testid: 'inbox-empty' },
     icon('mail', { size: 28 }),
     h('p', { class: 'binbox-empty-title' }, 'No emails yet'),
-    h('p', {}, 'Send one from the MBA view (Home → Send a payment QR).'));
+    h('p', {}, ctx.portal ? 'Open Demo tools and choose Juan to send one.' : 'Send one from the MBA view (Home → Send a payment QR).'));
 
   return h('div', { class: 'binbox', testid: 'inbox', dataset: { screen: 'INBOX' } },
     head,

@@ -29,7 +29,10 @@ const ONLY = (argOf('--only') || '').split(',').map((s) => s.trim()).filter(Bool
 const HEADFUL = args.includes('--headful');
 const CHROME = process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const SCEN_DIR = join(root, 'verify', 'scenarios');
-const SHOTS = join(root, 'verify', 'shots-v2');
+// V3 (2026-12-22): scenarios named v3-* drive dist/v3/index.html (the portal-only build); the others drive V2.
+const V3 = FILE.match(/[\\/](v3(?:-[ab])?|v4)[\\/]/)?.[1]; // v3, v4, or a redesign concept: v3-a, v3-b
+const IS_V3 = Boolean(V3);
+const SHOTS = join(root, 'verify', IS_V3 ? `shots-${V3}` : 'shots-v2');
 const ALLOWED_SCHEMES = ['file:', 'data:', 'blob:', 'about:', 'chrome-extension:', 'devtools:'];
 
 if (!existsSync(FILE)) {
@@ -143,7 +146,7 @@ async function loadScenarios() {
   const out = [];
   for (const f of files) {
     const name = basename(f, '.mjs');
-    if (ONLY.length && !ONLY.includes(name)) continue;
+    if (ONLY.length ? !ONLY.includes(name) : name.startsWith('v3-') !== IS_V3) continue;
     const mod = await import(pathToFileURL(join(SCEN_DIR, f)).href);
     if (typeof mod.default !== 'function') {
       out.push({ name, fn: null, error: 'no default export function' });

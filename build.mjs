@@ -1,5 +1,7 @@
 // Bundles src/ into ONE self-contained HTML file (JS as IIFE, CSS with fonts as data URIs).
-// Usage: node build.mjs [--out dist/v2/index.html]
+// Usage: node build.mjs [--out dist/v2/index.html] [--entry src/main.js] [--css src/styles/index.css]
+//                       [--title "…"] [--forbid src/mba/]
+// --forbid fails the build when any bundled file's path starts with it (V3 must ship no back office).
 // V2 (2026-12-03): the default output is dist/v2/index.html. dist/index.html is V1's live build and
 // is never written by this script's default.
 import * as esbuild from 'esbuild';
@@ -9,19 +11,25 @@ import { fileURLToPath } from 'node:url';
 
 const root = dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
-const outIdx = args.indexOf('--out');
-if (outIdx !== -1 && !args[outIdx + 1]) {
-  console.error('build: --out needs a path');
-  process.exit(2);
-}
-const outFile = resolve(root, outIdx !== -1 ? args[outIdx + 1] : 'dist/v2/index.html');
-const TITLE = 'MBA CONSULT · Payment Portal V2 (Demo)';
+const argOf = (name, fallback) => {
+  const i = args.indexOf(name);
+  if (i === -1) return fallback;
+  if (!args[i + 1]) {
+    console.error(`build: ${name} needs a value`);
+    process.exit(2);
+  }
+  return args[i + 1];
+};
+const outFile = resolve(root, argOf('--out', 'dist/v2/index.html'));
+const TITLE = argOf('--title', 'MBA CONSULT · Payment Portal V2 (Demo)');
+const FORBID = argOf('--forbid', null);
 
 const common = { bundle: true, write: false, minify: true, logLevel: 'silent', absWorkingDir: root };
 
 const js = await esbuild.build({
   ...common,
-  entryPoints: ['src/main.js'],
+  entryPoints: [argOf('--entry', 'src/main.js')],
+  metafile: true,
   format: 'iife',
   platform: 'browser',
   target: ['chrome110', 'safari16', 'edge110'],
@@ -31,10 +39,18 @@ const js = await esbuild.build({
 });
 const css = await esbuild.build({
   ...common,
-  entryPoints: ['src/styles/index.css'],
+  entryPoints: [argOf('--css', 'src/styles/index.css')],
   loader: { '.woff2': 'dataurl', '.svg': 'dataurl' },
   outdir: 'dist/.tmp', // required by esbuild for CSS assets; nothing is written (write:false)
 });
+
+if (FORBID) {
+  const bad = Object.keys(js.metafile.inputs).filter((f) => f.startsWith(FORBID));
+  if (bad.length) {
+    console.error(`build: forbidden files in the bundle: ${bad.join(', ')}`);
+    process.exit(1);
+  }
+}
 
 const pick = (res, ext) => {
   const f = res.outputFiles.find((o) => o.path.endsWith(ext));

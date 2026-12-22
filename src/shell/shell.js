@@ -1,12 +1,9 @@
 // App shell (D§5.1): DEMO banner + Demo tools drawer (C4), header with logo + view toggle,
 // and the render loop that maps the current route into the page.
 //
-// Render model: one store. Any store change or route change schedules ONE render on the next
-// microtask. A render rebuilds #view from the route handler; overlays (modals, toasts, drawer)
-// live outside #view so they survive. Focus and caret in a re-rendered input are restored.
+// The render loop, the lockup and the borrower frame are shared with V3: ./frame.js.
 
-import logoWhiteSvg from '../assets/mba_logo_white.svg';
-import { BANNER_TEXT, BRAND, LEGAL_NAME } from '../core/config.js';
+import { BANNER_TEXT } from '../core/config.js';
 import { DEMO_NOW, fmtDateTime } from '../core/clock.js';
 import { HEROES } from '../data/seed.js';
 import { h, btn, icon, segmented, toast, confirmDialog, closeAllModals, clearMemo, borrowerName } from '../ui/kit.js';
@@ -14,20 +11,11 @@ import { installLayoutListeners, resetLayoutUi } from '../mba/layout.js';
 import { bui } from '../borrower/parts.js';
 import { playSplash } from '../ui/splash.js';
 import { startTour, stopTour, resetTourFlags } from '../ui/tour.js';
-import { logoWaves } from '../ui/logo-waves.js';
+import { brandLockup, borrowerFrame, mountFrame } from './frame.js';
 
-export const LOGO_WHITE_URL = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(logoWhiteSvg)}`;
+export { brandLockup, borrowerFrame };
 
 const shellUi = { drawerOpen: false };
-
-/** The brand lockup: logo mark + wordmark + product name. */
-export function brandLockup({ product = 'Payment Portal' } = {}) {
-  return h('a', { href: '#/', class: 'lockup', attrs: { 'aria-label': `${BRAND} ${product} — home` }, on: { click: (e) => e.preventDefault() } },
-    h('img', { class: 'lockup-logo', src: LOGO_WHITE_URL, alt: '', width: 44, height: 44 }),
-    h('span', { class: 'lockup-text' },
-      h('span', { class: 'lockup-brand' }, BRAND),
-      h('span', { class: 'lockup-product' }, product)));
-}
 
 // --------------------------------------------------------------------------------------------
 // Demo tools drawer
@@ -211,121 +199,13 @@ export function switchView(ctx, view) {
   ctx.router.go(s.lastRoute[view] || (view === 'mba' ? '#/m/home' : '#/b'));
 }
 
-/** Borrower backdrop (V2: the logo's wave lines, moving; v2-depth.css) + centred ~520px column. */
-export function borrowerFrame(contentEl) {
-  return h('div', { class: 'bframe', testid: 'borrower-frame' },
-    h('div', { class: 'bframe-deco', attrs: { 'aria-hidden': 'true' } }, logoWaves()),
-    h('main', { class: 'bcol', id: 'main', attrs: { tabindex: '-1' } }, contentEl),
-    h('p', { class: 'bframe-legal' }, `${LEGAL_NAME} · Demo`));
-}
-
-// --------------------------------------------------------------------------------------------
-// Render loop
-
-function focusKey(el) {
-  if (!el || el === document.body) return null;
-  if (el.dataset?.testid) return `[data-testid="${CSS.escape(el.dataset.testid)}"]`;
-  if (el.id) return `#${CSS.escape(el.id)}`;
-  return null;
-}
-
-/**
- * mountShell(ctx, root) — wires store + router to the DOM.
- * ctx.renderRoute(route) must return {view, el}; it is provided by main.js.
- */
+/** mountShell(ctx, root): V2's shell (banner, header with the view toggle, Demo tools) on the shared frame. */
 export function mountShell(ctx, root) {
-  const bannerSlot = h('div', { class: 'shell-top' });
-  const viewSlot = h('div', { id: 'view', class: 'view' });
-  const drawerSlot = h('div', { class: 'drawer-slot' });
-  const skip = h('a', { href: '#main', class: 'skip', on: { click: (e) => { e.preventDefault(); document.getElementById('main')?.focus(); } } }, 'Skip to content');
-  root.replaceChildren(skip, bannerSlot, viewSlot, drawerSlot);
-
-  let scheduled = false;
-  let lastPath = null;
-  // ctx.entering (2026-11-26): true for the first render of a screen (route change), false for a
-  // re-render of the same screen (store change). Screens run entrance motion only when it is true,
-  // so a bell click or a webhook never replays it. (V2 has no look switch, so no other trigger.)
-  const bannerKeys = new Set(['[data-testid="view-borrower"]', '[data-testid="view-mba"]', '[data-testid="demo-tools"]']);
-
-  let lastShellH = 0;
-  let lastBannerH = 0;
-  function measureShell() {
-    // --banner-h (Task 10): lets narrow layouts keep the DEMO banner pinned (C15) while the
-    // header scrolls away — see integration.css.
-    const bh = bannerSlot.firstElementChild ? bannerSlot.firstElementChild.offsetHeight : 0;
-    if (bh && bh !== lastBannerH) {
-      lastBannerH = bh;
-      document.documentElement.style.setProperty('--banner-h', `${bh}px`);
-    }
-    const hgt = bannerSlot.offsetHeight;
-    if (hgt && hgt !== lastShellH) {
-      lastShellH = hgt;
-      document.documentElement.style.setProperty('--shell-h', `${hgt}px`);
-    }
-  }
-  window.addEventListener('resize', measureShell);
-
-  function render() {
-    scheduled = false;
-    const route = ctx.router.current();
-    if (!route) return;
-    const active = document.activeElement;
-    const key = viewSlot.contains(active) || bannerSlot.contains(active) ? focusKey(active) : null;
-    const sel = key && 'selectionStart' in active ? (() => { try { return [active.selectionStart, active.selectionEnd]; } catch { return null; } })() : null;
-
-    const routeChanged = route.hash !== lastPath;
-    ctx.entering = routeChanged;
-    const { view, el } = ctx.renderRoute(route);
-    document.documentElement.dataset.view = view;
-    bannerSlot.replaceChildren(renderBanner(ctx), renderHeader(ctx, view));
-    viewSlot.replaceChildren(el);
-    viewSlot.className = `view view-${view}`;
-    drawerSlot.replaceChildren(shellUi.drawerOpen ? renderDrawer(ctx) : '');
-    shellUi.drawerShown = shellUi.drawerOpen;
-
-    measureShell();
-    lastPath = route.hash;
-    // Same screen re-rendered: put focus (and caret) back where the user was.
-    // New screen: scroll to top and move focus to the page title (WCAG focus-on-route-change),
-    // unless the user is in the shell chrome (toggle, banner), which keeps its focus.
-    const restore = key && (!routeChanged || bannerKeys.has(key)) ? document.querySelector(key) : null;
-    if (restore) {
-      if (restore !== document.activeElement) {
-        restore.focus({ preventScroll: true });
-        if (sel && 'setSelectionRange' in restore) { try { restore.setSelectionRange(sel[0], sel[1]); } catch { /* not a text input */ } }
-      }
-    }
-    if (routeChanged) {
-      viewSlot.querySelector('.mpage, .bcol')?.classList.add('mba-anim-rise');
-    }
-    if (!restore && routeChanged) {
-      window.scrollTo(0, 0);
-      const target = viewSlot.querySelector('[data-testid="page-title"]') || document.getElementById('main');
-      if (target && !document.querySelector('.modal-backdrop')) target.focus({ preventScroll: true });
-    }
-    document.documentElement.dataset.appReady = '1';
-  }
-
-  ctx.rerender = () => {
-    if (scheduled) return;
-    scheduled = true;
-    queueMicrotask(render);
-  };
-
-  ctx.store.subscribe(() => ctx.rerender());
   installLayoutListeners(ctx);
-  document.addEventListener('click', () => { if (shellUi.drawerOpen) { shellUi.drawerOpen = false; ctx.rerender(); } });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && shellUi.drawerOpen) { shellUi.drawerOpen = false; ctx.rerender(); } });
-
-  // A modal never sits over a different page: any real hash change (Back/Forward, a link, a
-  // hero shortcut) closes every open modal. Re-running the same hash (router.go to the current
-  // route) keeps them. modal.close() is idempotent, so modals that also close themselves on
-  // hashchange (the payout modal) are not closed twice.
-  let lastRouteHash = null;
-  ctx.router.start((route) => {
-    if (lastRouteHash !== null && route.hash !== lastRouteHash) closeAllModals();
-    lastRouteHash = route.hash;
-    ctx.onRoute?.(route);
-    ctx.rerender();
+  mountFrame(ctx, root, {
+    ui: shellUi,
+    chromeKeys: ['view-borrower', 'view-mba', 'demo-tools'],
+    renderTop: (c, view) => [renderBanner(c), renderHeader(c, view)],
+    renderDrawer,
   });
 }

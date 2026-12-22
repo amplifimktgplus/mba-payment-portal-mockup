@@ -23,6 +23,19 @@ Demo changes are saved in your browser. To start over, use **Demo tools → Rese
 
 **Two looks.** The demo opens in **Midnight**: deep navy, frosted glass and slow aurora light. **Classic**, the earlier MBA-site look, is one click away under **Demo tools → Look**. Your browser remembers the choice, and adding `?look=classic` or `?look=midnight` to the address overrides it for one visit.
 
+## Portal only (V3)
+
+The borrower's side on its own: a landing page, the code check, the loans and the payment, with no back office. Nothing is saved in the browser, and **Demo tools → Show data flow** shows what would pass between the portal, MBA's CRM and PayMongo.
+
+**Live preview:** https://amplifimktgplus.github.io/mba-payment-portal-mockup/v3/
+
+```bash
+npm run build:v3   # writes dist/v3/index.html
+npm run e2e:v3     # browser walkthroughs of it
+```
+
+Two redesign concepts use the same payment flow with a different landing page: **A · Spotlight** (`npm run build:v3-a`, `src/portal/conceptA.js`) and **B · Live Wave** (`npm run build:v3-b`, `src/portal/conceptB.js`). Check one with `node verify/e2e.mjs --file dist/v3-a/index.html`.
+
 ## Design options (concepts)
 
 `dist/options.html` is a separate page that compares today's design with two new directions: **A · Midnight**, which is dark and immersive, and **B · Daylight**, which is light and bold. Each direction shows live concept screens: the Borrower view on a phone and a desktop, and the MBA back office on a desktop and a phone. The screens use the demo's own figures. The demo itself doesn't change.

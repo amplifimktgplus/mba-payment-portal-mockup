@@ -1,0 +1,15 @@
+/* Entry stylesheet of V3, the portal-only build: V2's layers without the back-office pages.
+   mba-accounts.css stays because it styles the borrower's email preview (.lp-*). Same order as index.css. */
+@import './tokens.css';
+@import './motion.css';
+@import './base.css';
+@import './components.css';
+@import './shell.css';
+@import './borrower.css';
+@import './mba-accounts.css';
+@import './integration.css';
+@import './fx.css';
+@import './theme-graphite.css';
+@import './v2-borrower.css';
+@import './v2-depth.css';
+@import './v3-portal.css';

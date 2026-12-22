@@ -8,7 +8,7 @@
 // ?account=<id> opens at step 3 when that loan's plan can be sent, otherwise at step 2.
 
 import { h, btn, permBtn, segmented, notice, qrSvg, icon, toast, dl, qtag, link, formatPHP, fmtDate, maskEmail, maskMobile, borrowerName } from '../../ui/kit.js';
-import { messagePreview } from '../accounts.js';
+import { messagePreview } from '../../ui/messagePreview.js';
 import { personOf, sendableReason, newPlanReason } from '../../core/tasks.js';
 import { currentArrangement, arrangementProgress } from '../../core/selectors.js';
 import { arrangementRef } from '../../core/format.js';
