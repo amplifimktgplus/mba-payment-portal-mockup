@@ -36,6 +36,17 @@ npm run e2e:v3     # browser walkthroughs of it
 
 Two redesign concepts use the same payment flow with a different landing page: **A · Spotlight** (`npm run build:v3-a`, `src/portal/conceptA.js`) and **B · Live Wave** (`npm run build:v3-b`, `src/portal/conceptB.js`). Check one with `node verify/e2e.mjs --file dist/v3-a/index.html`.
 
+## Portal only, new design (V4)
+
+The same payment flow as V3 with a new landing page: a 3D phone made in code (`src/portal/phone3d.js`, three.js), steps that follow the scroll or a click, and QR codes that open the demo on a real phone. A presenter-only **Design options** panel compares button and nav bar designs.
+
+**Live preview:** https://amplifimktgplus.github.io/mba-payment-portal-mockup/v4/
+
+```bash
+npm run build:v4   # writes dist/v4/index.html
+npm run e2e:v4     # browser walkthroughs of it
+```
+
 ## Design options (concepts)
 
 `dist/options.html` is a separate page that compares today's design with two new directions: **A · Midnight**, which is dark and immersive, and **B · Daylight**, which is light and bold. Each direction shows live concept screens: the Borrower view on a phone and a desktop, and the MBA back office on a desktop and a phone. The screens use the demo's own figures. The demo itself doesn't change.

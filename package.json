@@ -13,11 +13,14 @@
     "build:options": "node build-options.mjs",
     "check:options": "node verify/options-check.mjs",
     "build:v3-a": "node build.mjs --entry src/portal/conceptA.js --css src/styles/concept-a.css --out dist/v3-a/index.html --title \"MBA CONSULT · Payment Portal · Concept A (Demo)\" --forbid src/mba/",
-    "build:v3-b": "node build.mjs --entry src/portal/conceptB.js --css src/styles/concept-b.css --out dist/v3-b/index.html --title \"MBA CONSULT · Payment Portal · Concept B (Demo)\" --forbid src/mba/"
+    "build:v3-b": "node build.mjs --entry src/portal/conceptB.js --css src/styles/concept-b.css --out dist/v3-b/index.html --title \"MBA CONSULT · Payment Portal · Concept B (Demo)\" --forbid src/mba/",
+    "build:v4": "node build.mjs --entry src/portal/v4.js --css src/styles/v4.css --out dist/v4/index.html --title \"MBA CONSULT · Payment Portal (Demo)\" --forbid src/mba/",
+    "e2e:v4": "node verify/e2e.mjs --file dist/v4/index.html"
   },
   "devDependencies": {
     "esbuild": "0.24.2",
-    "puppeteer-core": "23.11.1"
+    "puppeteer-core": "23.11.1",
+    "three": "0.188.0"
   },
   "dependencies": {
     "qrcode-generator": "1.4.4"
