@@ -34,7 +34,7 @@ export default async function v3Portal(page, t) {
   await t.waitFor('landing');
   await clean('landing');
   await t.goto('#/m/home');
-  await t.waitUntil(() => window.location.hash === '#/b');
+  await t.waitUntil(() => ['#/b', ''].includes(window.location.hash));
   await t.click('ref-continue');
   t.assert(await t.exists('landing'), 'an empty reference stays on the landing page');
   t.assert((await t.textOf('landing')).includes('Please enter your reference number.'), 'no error for an empty reference');

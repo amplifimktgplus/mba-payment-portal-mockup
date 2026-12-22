@@ -16,12 +16,12 @@ import * as actions from './actions.js';
 import { createDataFlow } from './dataFlow.js';
 import { mountPortalShell, PORTAL_HEROES, intro } from './shell.js';
 
-export function bootPortal({ landing, concept = null, header = null, credit = null, publicUrl = null }) {
+export function bootPortal({ landing, concept = null, header = null, credit = null, publicUrl = null, cleanHome = false }) {
   const root = document.getElementById('app');
   if (!root) return;
   if (concept) document.documentElement.dataset.concept = concept;
   const store = createStore({ storage: null });
-  const router = createRouter();
+  const router = createRouter({ home: cleanHome ? '#/b' : null }); // cleanHome: the landing page has no #/b in its address
   // Links and QR codes that a real phone can open: this page's own address when it is hosted, otherwise the
   // published one (a phone cannot open a file on this computer).
   const base = /^https?:$/.test(window.location.protocol) ? window.location.origin + window.location.pathname : publicUrl;

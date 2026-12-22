@@ -115,4 +115,4 @@ function header({ lockup, help }) {
 
 const credit = () => h('img', { class: 'cc-credit', testid: 'powered-by', src: poweredBy, alt: 'Powered by Amplifi+, Amplifi Marketing Plus', width: 695, height: 49 });
 
-bootPortal({ landing: LANDING_C, concept: 'v4', header, credit, publicUrl: PUBLIC_URL });
+bootPortal({ landing: LANDING_C, concept: 'v4', header, credit, publicUrl: PUBLIC_URL, cleanHome: true });

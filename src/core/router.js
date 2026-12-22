@@ -72,7 +72,8 @@ export function viewOfPath(path) {
   return null;
 }
 
-export function createRouter() {
+/** home (V4): the hash shown as the page's plain address, e.g. '#/b' → /v4/ with nothing after it. */
+export function createRouter({ home = null } = {}) {
   const routes = [];
   let onRoute = null;
   let cur = null;
@@ -90,7 +91,9 @@ export function createRouter() {
   }
 
   function fire() {
-    cur = resolve(globalThis.location?.hash || '');
+    const hash = globalThis.location?.hash || '';
+    if (home && hash === home) globalThis.history.replaceState(null, '', globalThis.location.pathname + globalThis.location.search);
+    cur = resolve(hash || home || '');
     if (onRoute) onRoute(cur);
   }
 
@@ -102,7 +105,7 @@ export function createRouter() {
     /** Navigates. Going to the hash you are already on re-runs the route (no hashchange fires). */
     go(hash) {
       const target = parseHash(hash).hash;
-      if (globalThis.location.hash === target) fire();
+      if ((globalThis.location.hash || home) === target) fire();
       else globalThis.location.hash = target;
     },
     /** Starts listening; onRoute(route) runs for the current hash and every change. */

@@ -62,6 +62,18 @@ export default async function v3Concept(page, t) {
     // QR codes carry an address a real phone can open (hosted page → itself; opened from a file → the published page).
     const qr = await page.evaluate(() => globalThis.__MBA__.ctx.linkFor('TOKEN'));
     t.assert(/^https?:\/\/[^/]+\/.*#\/b\/t\/TOKEN$/.test(qr) && !qr.includes('pay.example'), `QR address: ${qr}`);
+    // The landing page keeps a plain address, also after leaving it, going Back, and opening an old #/b link.
+    const at = () => page.evaluate(() => window.location.hash);
+    t.assert(await at() === '', `landing address: ${await at()}`);
+    const token = await page.evaluate(() => Object.values(globalThis.__MBA__.store.get().tokens).find((x) => x.accountId === 'ac_juan').token);
+    await page.evaluate((x) => { window.location.hash = `#/b/t/${x}`; }, token);
+    await t.waitUntil(() => document.querySelector('[data-screen="B1"]'));
+    await page.evaluate(() => window.history.back());
+    await t.waitUntil(() => window.location.hash === '');
+    await page.evaluate(() => document.querySelector('.lockup').click());
+    await t.waitFor('landing');
+    await page.evaluate(() => { window.location.hash = '#/b'; });
+    await t.waitUntil(() => window.location.hash === '' && document.querySelector('[data-testid="landing"]'));
     // Scrolling alone moves the steps too.
     await page.evaluate(() => { const s = document.getElementById('how'); window.scrollTo({ top: s.offsetTop + s.offsetHeight - window.innerHeight - 40, behavior: 'instant' }); });
     await t.waitUntil(() => document.querySelector('[data-testid="how-3"]').getAttribute('aria-pressed') === 'true');
