@@ -77,9 +77,10 @@ test('v3 data flow: revoked link and failed payment', () => {
 test('v3 saves nothing: the store has no storage and the portal code never names one', () => {
   assert.equal(start().store.persistent, false);
   const dir = new URL('../src/portal/', import.meta.url);
-  for (const f of readdirSync(dir)) {
+  for (const f of readdirSync(dir, { recursive: true }).filter((x) => x.endsWith('.js'))) {
     const src = readFileSync(new URL(f, dir), 'utf8');
     assert.ok(!/localStorage|sessionStorage|document\.cookie|indexedDB/.test(src), f);
-    assert.ok(!/from '\.\.\/mba\//.test(src), `${f} imports the back office`);
+    assert.ok(!/from '(?:\.\.\/)+mba\//.test(src), `${f} imports the back office`);
+    if (f !== 'v4.js' && !f.startsWith('staff')) assert.ok(!/from '\.\/staff\//.test(src), `${f}: only V4 has the staff side`);
   }
 });

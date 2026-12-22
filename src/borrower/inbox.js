@@ -70,7 +70,7 @@ export function renderInbox(ctx, query = {}) {
   const empty = h('div', { class: 'binbox-empty', testid: 'inbox-empty' },
     icon('mail', { size: 28 }),
     h('p', { class: 'binbox-empty-title' }, 'No emails yet'),
-    h('p', {}, ctx.portal ? 'Open Demo tools and choose Juan to send one.' : 'Send one from the MBA view (Home → Send a payment QR).'));
+    h('p', {}, ctx.staff ? 'Create a QR on the MBA staff side, or open Demo tools and choose Juan.' : ctx.portal ? 'Open Demo tools and choose Juan to send one.' : 'Send one from the MBA view (Home → Send a payment QR).'));
 
   return h('div', { class: 'binbox', testid: 'inbox', dataset: { screen: 'INBOX' } },
     head,

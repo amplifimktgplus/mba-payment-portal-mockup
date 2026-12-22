@@ -56,7 +56,8 @@ export default async function v3Portal(page, t) {
   await payOnB4(t, 'success');
   await t.waitFor(screenSel('B8'), { timeout: 6000 });
   const flow = await t.textOf('data-flow');
-  for (const w of ['Balance updated', 'Open a checkout', 'Details of 3 loans', 'Saved by the portal: nothing']) t.assert(flow.includes(w), `Data flow is missing "${w}"`);
+  const kept = /[\\/]v4[\\/]/.test(t.url) ? 'Saved by the portal: payment records and a look-up log' : 'Saved by the portal: nothing'; // V4 has a staff side
+  for (const w of ['Balance updated', 'Open a checkout', 'Details of 3 loans', kept]) t.assert(flow.includes(w), `Data flow is missing "${w}"`);
   for (const w of ['Juan', 'Sample Bank', 'hT7qPz2KmW9vXc4RbN8sLd']) t.assert(!flow.includes(w), `Data flow leaks "${w}"`);
   await t.click('b8-dashboard');
   await t.waitFor(screenSel('LOANS'));

@@ -1,5 +1,6 @@
 // The portal-only shell (V3): DEMO banner, a header with no view switch, Demo tools, and the
 // presenter's Data flow panel. The render loop, lockup and borrower frame are V2's (shell/frame.js).
+// V4 has an MBA staff side (ctx.staff): the presenter switches sides in the DEMO bar or in Demo tools.
 
 import { DEMO_NOW, fmtDateTime } from '../core/clock.js';
 import { HEROES } from '../data/seed.js';
@@ -49,7 +50,17 @@ function pendingAttempt(ctx) {
   return Object.values(s.attempts).find((a) => a.status === 'pending' && mine.includes(a.accountId)) || null;
 }
 
+/** Presenter only: whose screen is showing. Leaving a side keeps what is under way on it. */
+function sideSwitch(ctx, key) {
+  return segmented({
+    label: 'Whose screen', testid: key, value: ctx.staff.owns(ctx.route) ? 'staff' : 'borrower',
+    items: [{ value: 'borrower', label: 'Borrower', testid: `${key}-borrower` }, { value: 'staff', label: 'MBA staff', testid: `${key}-staff` }],
+    onChange: (v) => { ui.drawerOpen = false; ctx.router.go(v === 'staff' ? ctx.staff.path(ctx) : '#/b'); },
+  });
+}
+
 function renderHeader(ctx) {
+  if (ctx.staff?.owns(ctx.route)) return ctx.staff.header(ctx);
   const lockup = brandLockup({ product: 'Payment Portal', onClick: () => goHome(ctx) });
   const help = btn('Get help', { variant: 'on-dark', icon: 'phone', testid: 'header-help', onClick: () => ctx.openSupport('general') });
   if (ctx.header) return ctx.header({ lockup, help });
@@ -62,6 +73,7 @@ function renderTop(ctx) {
       h('div', { class: 'banner-inner' },
         icon('alert', { size: 16, cls: 'banner-icon' }),
         h('span', { class: 'banner-text', testid: 'banner-text' }, BANNER),
+        ctx.staff ? h('div', { class: 'banner-side' }, sideSwitch(ctx, 'side')) : null,
         h('button', {
           type: 'button', class: ['banner-tools', { 'is-on': ui.drawerOpen }], testid: 'demo-tools',
           attrs: { 'aria-expanded': ui.drawerOpen ? 'true' : 'false' },
@@ -97,6 +109,7 @@ function renderDrawer(ctx) {
     h('div', {}, h('div', { class: 'eyebrow eyebrow-on-dark' }, 'Presenter only'), h('h2', { class: 'drawer-title', id: 'drawer-title' }, 'Demo tools')),
     btn(null, { variant: 'on-dark', icon: 'x', title: 'Close demo tools', testid: 'demo-tools-close', onClick: close })),
   h('div', { class: 'drawer-body' },
+    ctx.staff ? section('Whose screen', help('The borrower’s portal, or the side MBA’s agents use to create QRs and see payments.'), sideSwitch(ctx, 'side-tools')) : null,
     section('Data flow',
       help('Shows what would pass between the portal, MBA’s CRM and PayMongo as you click through.'),
       btn(ui.flowOpen ? 'Hide data flow' : 'Show data flow', { variant: 'on-dark', icon: 'eye', testid: 'flow-toggle', onClick: () => setFlow(ctx, !ui.flowOpen) })),
@@ -136,15 +149,15 @@ function renderFlow(ctx) {
     h('header', { class: 'flow-head' },
       h('div', {}, h('div', { class: 'eyebrow' }, 'Presenter only · simulated'), h('h2', { class: 'flow-title', id: 'flow-title' }, 'Data flow')),
       btn(null, { variant: 'secondary', icon: 'x', title: 'Close data flow', testid: 'flow-close', onClick: () => setFlow(ctx, false) })),
-    h('p', { class: 'flow-saved', testid: 'flow-saved' }, icon('shield', { size: 18 }), h('span', {}, 'Saved by the portal: ', h('strong', {}, 'nothing'))),
+    h('p', { class: 'flow-saved', testid: 'flow-saved' }, icon('shield', { size: 18 }), h('span', {}, 'Saved by the portal: ', h('strong', {}, ctx.staff ? 'payment records and a look-up log. No names or contact details' : 'nothing'))),
     list.length
       ? h('ol', { class: 'flow-list', testid: 'flow-list', attrs: { reversed: true } }, list.map((m) => h('li', { class: 'flow-item' },
         h('div', { class: 'flow-route' }, m.from === m.to ? m.from : [m.from, icon('arrowRight', { size: 14 }), h('span', { class: 'sr-only' }, ' to '), m.to]),
         h('div', { class: 'flow-name' }, m.title),
         h('p', { class: 'flow-detail' }, m.detail))))
-      : h('p', { class: 'flow-empty' }, 'Open a payment link or enter a reference number, and each message appears here.'));
+      : h('p', { class: 'flow-empty' }, ctx.staff ? 'Create a QR, open a payment link or enter a reference number, and each message appears here.' : 'Open a payment link or enter a reference number, and each message appears here.'));
 }
 
 export function mountPortalShell(ctx, root) {
-  mountFrame(ctx, root, { ui, chromeKeys: ['demo-tools'], renderTop, renderDrawer, renderAside: renderFlow });
+  mountFrame(ctx, root, { ui, chromeKeys: ['demo-tools', 'side-borrower', 'side-staff'], renderTop, renderDrawer, renderAside: renderFlow });
 }

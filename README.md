@@ -40,6 +40,13 @@ Two redesign concepts use the same payment flow with a different landing page: *
 
 The same payment flow as V3 with a new landing page: a 3D phone made in code (`src/portal/phone3d.js`, three.js), steps that follow the scroll or a click, and QR codes that open the demo on a real phone.
 
+V4 also has a small staff side (`src/portal/staff/`), reached from **MBA staff** in the DEMO bar or in Demo tools:
+
+- **Create QR**: an agent enters a CRM reference, checks the details the CRM returns, then creates and sends the QR.
+- **Transactions**: every QR and payment, with its status.
+
+The portal's own record holds payment facts only (`FIELDS` in `ledger.js`): no name, contact details or creditor. A test fails if a record carries anything else. Borrower details show on the staff screens as if read live from the CRM, and are dropped when the agent leaves the page.
+
 **Live preview:** https://amplifimktgplus.github.io/mba-payment-portal-mockup/v4/
 
 ```bash

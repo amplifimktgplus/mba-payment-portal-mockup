@@ -1,5 +1,6 @@
 /* V4: A's stage in quieter MBA tones, B's headline style, 3D phone, Slide button, Capsule nav bar. */
 @import './concept-a.css';
+@import './v4-staff.css';
 
 :root { --ca-ink: #1D1C38; --ca-ink-2: #19243D; --ca-card: #2B2B50; --ca-line: #4A4C78; --ca-soft: #D2D5E4; --ca-sky: #B4D6EC; --cc-grad: linear-gradient(115deg, #54459C, #3B66A6); }
 body { background: radial-gradient(900px 640px at 90% -4%, rgba(100, 84, 168, 0.42), transparent 70%) no-repeat, linear-gradient(180deg, #1D1C38, #19243D) no-repeat; background-color: var(--ca-ink); }

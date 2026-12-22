@@ -1,0 +1,169 @@
+/* V4's MBA staff side (src/portal/staff): sign-in, Create QR, Transactions. Titles sit on V4's indigo stage,
+   everything to read or press sits on light cards, as on the borrower's payment screens. The pages follow
+   their own width (container queries), because the presenter's Data flow panel narrows them. */
+
+/* ---- presenter's switch in the DEMO bar ------------------------------------------------------ */
+.banner-side { flex: none; }
+.banner-side .seg { padding: 0; border-color: transparent; background: transparent; }
+.banner-side .seg-btn { padding: 5px 0; background-clip: content-box; } /* 44px to press, 34px to look at */
+.banner-side .seg-btn span { padding: 0 14px; }
+@media (max-width: 899px) { .banner-side { display: none; } } /* in Demo tools at every width */
+.drawer .seg-light { width: 100%; }
+
+/* ---- header: V4's capsule, with the two staff pages --------------------------------------------- */
+.nv-staff .hdr-inner { gap: 20px; }
+.st-nav { display: flex; gap: 4px; }
+.st-nav-link { display: inline-flex; align-items: center; gap: 9px; min-height: 44px; padding: 0 18px; border-radius: 99px; color: var(--ca-soft); font-size: 14px; font-weight: 600; text-decoration: none; white-space: nowrap; }
+.st-nav-link:hover { background: rgba(255, 255, 255, 0.1); color: #FFFFFF; }
+.st-nav-link.is-on, .st-nav-link.is-on:hover { background: #C9E0F0; color: #1D1C38; }
+.st-me { display: flex; align-items: center; gap: 14px; }
+.st-me-name { font-size: 14px; font-weight: 600; color: #FFFFFF; white-space: nowrap; }
+@media (max-width: 899px) {
+  .nv.nv-staff .hdr-inner { flex-wrap: wrap; justify-content: space-between; gap: 10px 20px; padding: 10px 12px 12px; border-radius: 32px; }
+  .nv-staff .st-nav { order: 3; width: 100%; }
+  .nv-staff .st-nav-link { flex: 1; justify-content: center; }
+}
+@media (max-width: 520px) { .st-me-name { display: none; } .st-nav-link { padding: 0 8px; } }
+
+/* ---- page ------------------------------------------------------------------------------------- */
+.staff { width: min(1180px, 100% - 48px); max-width: none; margin: 0 auto; padding: 40px 0; container: staff / inline-size; outline: none; }
+.st-head { margin-bottom: 26px; }
+.st-h1 { font-size: clamp(32px, 3.6vw, 48px); line-height: 1.06; font-weight: 700; letter-spacing: -0.035em; color: #FFFFFF; outline-offset: 6px; }
+.st-lead { margin-top: 12px; max-width: 92ch; font-size: 17px; line-height: 1.6; color: var(--ca-soft); text-wrap: pretty; }
+.st-foot { display: flex; flex-direction: column; align-items: center; margin-top: 48px; font-size: 13px; text-align: center; color: var(--ca-soft); }
+.st-grid { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+.st-card { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; padding: 28px; border-radius: var(--gr-radius-panel); }
+.st-h2 { font-size: 21px; line-height: 1.25; font-weight: 700; letter-spacing: -0.015em; outline-offset: 5px; }
+.st-h3 { margin-bottom: 14px; font-size: 16px; font-weight: 700; letter-spacing: 0; }
+.st-small { font-size: 13px; line-height: 1.5; color: var(--gr-muted); }
+.st-mark { display: grid; place-items: center; flex: none; width: 46px; height: 46px; border-radius: 50%; background: var(--gr-graphite); color: #FFFFFF; }
+.staff .notice { border-left: 0; line-height: 1.55; }
+.modal-foot[hidden] { display: none; }
+.flow-saved .icon { flex: none; }
+
+/* ---- sign-in ------------------------------------------------------------------------------------ */
+.st-in { display: grid; justify-items: start; gap: 18px; width: min(460px, 100%); margin: 24px auto 0; padding: 36px; border-radius: var(--gr-radius-panel); }
+.st-in .st-mark { width: 58px; height: 58px; }
+.st-in-h { font-size: 27px; line-height: 1.2; font-weight: 700; letter-spacing: -0.02em; outline-offset: 5px; }
+.st-in p:not(.st-small) { line-height: 1.6; color: var(--gr-muted); }
+
+/* ---- Create QR: the reference --------------------------------------------------------------------- */
+.st-look { display: grid; gap: 18px; }
+.st-look .btn { justify-self: start; }
+.st-ref { height: 56px; font-size: 18px; }
+.st-samples { display: grid; gap: 10px; padding-top: 20px; border-top: 1px solid var(--gr-line); }
+.st-sample-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.st-sample { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border: 1.5px solid var(--gr-outline); border-radius: 99px; background: transparent; color: var(--gr-text); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; transition: background-color 0.15s; }
+.st-sample:hover { background: var(--gr-menu-hover); }
+.st-sample span { color: var(--tone-warn); }
+
+/* ---- Create QR: what the CRM says -------------------------------------------------------------------- */
+.st-card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+.st-card-head p { margin-top: 4px; }
+.st-crm { display: grid; gap: 18px; padding: 20px; border: 1px solid var(--gr-line); border-radius: 16px; background: var(--gr-white); }
+.st-crm-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 14px; font-size: 14px; font-weight: 700; }
+.st-crm-top .tag { padding: 4px 10px; border: 0; border-radius: 99px; background: var(--tone-ok-bg); }
+.staff .dl, .modal-quick .dl { gap: 16px 20px; }
+.staff .dl dd { font-size: 15px; }
+.st-crm .dl { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.st-amount { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 16px; padding-top: 16px; border-top: 1px solid var(--gr-line); font-size: 14px; font-weight: 600; color: var(--gr-muted); }
+.st-amount strong { font-size: 30px; line-height: 1.1; letter-spacing: -0.02em; color: var(--gr-text); }
+.st-ways { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 10px; margin: 0; padding: 0; border: 0; }
+.st-ways legend { margin-bottom: 10px; padding: 0; font-size: 14px; font-weight: 600; }
+.st-way { display: flex; align-items: center; gap: 14px; min-height: 68px; padding: 12px 18px; border: 1.5px solid var(--gr-outline); border-radius: 16px; background: transparent; color: var(--gr-text); font: inherit; text-align: left; cursor: pointer; transition: background-color 0.15s, border-color 0.15s, box-shadow 0.15s; }
+.st-way:hover { background: var(--gr-menu-hover); }
+.st-way.is-on { border-color: var(--gr-accent); background: var(--tone-brand-bg); box-shadow: inset 0 0 0 1px var(--gr-accent); }
+.st-way .icon { flex: none; color: var(--gr-accent); }
+.st-way > span { display: grid; gap: 1px; min-width: 0; font-size: 13px; line-height: 1.45; color: var(--gr-muted); overflow-wrap: anywhere; }
+.st-way b { font-size: 15px; color: var(--gr-text); }
+
+/* ---- Create QR: made ------------------------------------------------------------------------------- */
+.st-made { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 26px; align-items: center; }
+.st-qr .qr { display: block; width: 216px; height: 216px; border-radius: 16px; }
+.st-made-text { display: grid; gap: 8px; }
+.st-made-text p { line-height: 1.55; color: var(--gr-muted); }
+.st-done { display: inline-flex; align-items: center; justify-self: start; gap: 6px; padding: 4px 12px 4px 9px; border-radius: 99px; background: var(--tone-ok-bg); color: var(--tone-ok); font-size: 14px; font-weight: 700; }
+.st-made-text .st-url { font-size: 13px; color: var(--gr-accent); overflow-wrap: anywhere; }
+.st-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+
+/* ---- what the portal has saved (demo card) ------------------------------------------------------------- */
+.st-saved-top { display: flex; align-items: center; gap: 14px; }
+.st-saved-what { font-size: 15px; font-weight: 700; }
+.st-saved-none { line-height: 1.6; color: var(--gr-muted); }
+.st-saved .dl dd { font-size: 14px; }
+.st-never { padding: 18px 20px; border-radius: 16px; background: var(--gr-surface-2); }
+.st-never h3 { margin-bottom: 10px; font-size: 15px; font-weight: 700; letter-spacing: 0; }
+.st-never ul { display: grid; gap: 7px; margin: 0; padding: 0; list-style: none; font-size: 14px; }
+.st-never li { display: flex; align-items: center; gap: 9px; }
+.st-never .icon { flex: none; color: var(--tone-danger); }
+
+/* ---- Transactions ----------------------------------------------------------------------------------------- */
+.st-list { overflow: hidden; border-radius: var(--gr-radius-panel); }
+.st-tools { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px 20px; padding: 14px 20px; border-bottom: 1px solid var(--gr-line); }
+.st-tabs .tabs { border-bottom: 0; gap: 4px; }
+.st-tabs .tab { min-height: 44px; margin: 0; padding: 0 16px; border: 0; border-radius: 99px; letter-spacing: 0; }
+.st-tabs .tab:hover { background: var(--gr-menu-hover); }
+.st-tabs .tab.is-on { background: var(--gr-graphite); color: #FFFFFF; }
+.st-tabs .tab.is-on .tab-count { background: var(--gr-tile-line); color: #FFFFFF; }
+.st-search { position: relative; flex: 1 1 300px; max-width: 400px; }
+.st-search .icon { position: absolute; left: 16px; top: 50%; margin-top: -9px; color: var(--gr-muted); pointer-events: none; }
+.st-search .input { height: 46px; padding-left: 44px; border-radius: 99px; font-size: 14px; text-overflow: ellipsis; }
+.st-list .th-sort { min-height: 44px; }
+.st-list .tbl th { padding-block: 0; }
+.st-list .tbl th:last-child { height: 44px; }
+.st-list .tbl td { padding-block: 9px; }
+.st-list .tbl .num { font-variant-numeric: tabular-nums; }
+.st-c-when, .st-c-ref, .st-c-agent, .st-c-method { white-space: nowrap; }
+.st-c-ref, .st-c-amt { font-weight: 600; }
+.st-new { margin-left: 8px; padding: 2px 8px; border-radius: 99px; background: var(--tone-brand-bg); color: var(--gr-accent); font-size: 13px; font-weight: 700; }
+.st-incrm { display: inline-flex; vertical-align: middle; align-items: center; gap: 5px; color: var(--tone-ok); font-weight: 600; }
+.st-list .tbl-foot { padding: 10px 20px; font-size: 13px; }
+.st-list .tbl-page { white-space: nowrap; }
+.st-list-note { padding: 0 20px 20px; }
+
+/* one record */
+.st-sum { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; }
+.st-sum strong { font-size: 34px; line-height: 1; letter-spacing: -0.02em; }
+.st-who { display: grid; justify-items: start; gap: 12px; padding: 18px; border: 1px solid var(--gr-line); border-radius: 16px; background: var(--gr-white); outline-offset: 2px; }
+.st-who .dl { width: 100%; }
+
+/* ---- narrower ------------------------------------------------------------------------------------------------ */
+@container staff (min-width: 901px) and (max-width: 1080px) { .st-crm .dl { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@container staff (max-width: 900px) {
+  .st-grid { grid-template-columns: minmax(0, 1fr); }
+  .st-never ul { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
+}
+/* the table drops what the record repeats, so "Open" never slides out of view */
+@container staff (max-width: 1165px) { .st-c-method, .st-c-agent, .st-list th:is(:nth-child(5), :nth-child(6)) { display: none; } }
+@container staff (max-width: 960px) { .st-c-crm, .st-list th:nth-child(7) { display: none; } }
+@container staff (max-width: 840px) {
+  /* each record becomes a small block: reference and amount, then status and date */
+  .st-list table, .st-list tbody { display: block; }
+  .st-list thead { display: none; }
+  .st-list .tbl tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 14px; align-items: center; padding: 16px 20px; border-bottom: 1px solid var(--gr-line); }
+  .st-list .tbl tbody td { padding: 0; border: 0; }
+  .st-list .st-c-ref { order: 1; } .st-list .st-c-amt { order: 2; }
+  .st-list .st-c-status { order: 3; } .st-list .st-c-open { order: 4; grid-row: span 2; align-self: end; justify-self: end; }
+  .st-list .st-c-when { order: 5; font-size: 13px; color: var(--gr-muted); white-space: normal; }
+  .st-list :is(.st-c-method, .st-c-agent, .st-c-crm) { display: none; }
+}
+@container staff (max-width: 520px) {
+  .st-card { padding: 22px 18px; }
+  .st-made { grid-template-columns: minmax(0, 1fr); }
+  .st-qr { justify-self: center; }
+  .st-look .btn, .st-actions .btn { width: 100%; padding-inline: 14px; }
+  .st-crm { padding: 18px 16px; }
+  .st-tools { padding: 14px; }
+  .st-tabs .tab { padding: 0 12px; }
+  .st-list .tbl-foot .btn { padding: 0 10px; }
+}
+@media (max-width: 600px) {
+  .staff { width: calc(100% - 32px); padding-top: 32px; }
+  .st-in { padding: 28px 22px; }
+  /* details: one line each, label left and value right */
+  .staff .dl, .modal-quick .dl, .st-crm .dl { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  :is(.staff, .modal-quick) .dl-row { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 9px 0; }
+  :is(.staff, .modal-quick) .dl-row + .dl-row { border-top: 1px solid var(--gr-line); }
+  :is(.staff, .modal-quick) .dl dt { flex: none; margin: 0; }
+  :is(.staff, .modal-quick) .dl dd { font-size: 14px; text-align: right; }
+}

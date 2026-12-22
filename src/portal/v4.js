@@ -1,4 +1,4 @@
-// V4, the portal-only demo's current design (2026-12-22; it began as concept C, from notes on A and B): A's colours toned down, B's headline style, a real 3D
+// V4, the portal demo's current design (2026-12-22; it began as concept C, from notes on A and B): A's colours toned down, B's headline style, a real 3D
 // phone in MBA blue, very subtle logo waves, clickable steps that also follow the scroll, and the
 // Slide button and Capsule nav bar the user picked. Styles: styles/v4.css.
 import { h, btn, icon, tag } from '../ui/kit.js';
@@ -6,17 +6,20 @@ import poweredBy from '../assets/amplifi-powered-by.png';
 import { refForm } from '../borrower/screens.js';
 import { openSupport } from '../borrower/parts.js';
 import { bootPortal } from './boot.js';
-import { STEPS, LEAD, PRIVACY, LINK_HINT, METHODS, methodMark } from './conceptParts.js';
+import { STEPS, LEAD, LINK_HINT, METHODS, methodMark } from './conceptParts.js';
 import { calm, parallax, pinSteps, spotlight, reveal, toReference } from './conceptFx.js';
 import { waveField } from './waveField.js';
 import { phone3d } from './phone3d.js';
 import { scan } from './phoneScreens.js';
+import { staff } from './staff/staff.js';
 
 const FEATURES = [
   ['Works on your phone', 'Open your link, check what’s due and pay from any browser.', 'phoneDevice'],
   ['Checked before anything shows', 'Your details appear only after the code sent to your mobile.', 'lock'],
   ['People when you need them', 'If something looks wrong, MBA Support can help.', 'phone'],
 ];
+// V4 keeps payment records (the MBA staff side), so its privacy line differs from V3's and the concepts'.
+const PRIVACY = 'Your loan details stay in MBA’s records and show here only after you verify. This portal keeps a payment record, with no name or contact details on it.';
 // Where this version is hosted once published; the QR codes lead here when the page is opened from a file.
 const PUBLIC_URL = 'https://amplifimktgplus.github.io/mba-payment-portal-mockup/v4/';
 /** The main button design: pale blue, with an arrow disc that slides on hover. */
@@ -115,4 +118,4 @@ function header({ lockup, help }) {
 
 const credit = () => h('img', { class: 'cc-credit', testid: 'powered-by', src: poweredBy, alt: 'Powered by Amplifi+, Amplifi Marketing Plus', width: 695, height: 49 });
 
-bootPortal({ landing: LANDING_C, concept: 'v4', header, credit, publicUrl: PUBLIC_URL, cleanHome: true });
+bootPortal({ landing: LANDING_C, concept: 'v4', header, credit, publicUrl: PUBLIC_URL, cleanHome: true, staff });

@@ -1,6 +1,7 @@
 // Starts the portal-only demo (V3, 2026-12-22): the borrower's side of V2 with its own landing page and
 // no back office. Nothing is saved in the browser: the store runs in memory (storage: null).
 // Entries: main.js (V3), v4.js (V4) and conceptA/B.js (redesign concepts); each passes its landing page.
+// V4 also passes its MBA staff side (staff/staff.js); the others don't have one.
 
 import { createStore } from '../core/store.js';
 import { createRouter } from '../core/router.js';
@@ -16,7 +17,7 @@ import * as actions from './actions.js';
 import { createDataFlow } from './dataFlow.js';
 import { mountPortalShell, PORTAL_HEROES, intro } from './shell.js';
 
-export function bootPortal({ landing, concept = null, header = null, credit = null, publicUrl = null, cleanHome = false }) {
+export function bootPortal({ landing, concept = null, header = null, credit = null, publicUrl = null, cleanHome = false, staff = null }) {
   const root = document.getElementById('app');
   if (!root) return;
   if (concept) document.documentElement.dataset.concept = concept;
@@ -30,10 +31,11 @@ export function bootPortal({ landing, concept = null, header = null, credit = nu
     credit, // an extra footer line: () → element
     header, // a concept's own header: ({lockup, help}) → element
     portal: true, // borrower screens word their demo notes for the portal-only build
+    staff, // V4's MBA staff side: {owns, path, routes, onRoute, header}
     screens: { B0: landing },
     store, router, kit, actions, selectors, config, openSupport,
     heroes: PORTAL_HEROES,
-    flow: createDataFlow(store),
+    flow: createDataFlow(store, { records: !!staff }), // with a staff side the portal saves payment records
     rerender: () => {},
     get route() { return router.current(); },
   };
@@ -42,19 +44,21 @@ export function bootPortal({ landing, concept = null, header = null, credit = nu
   router.on('/b', screen);
   router.on('/b/t/:token', screen);
   router.on('/b/inbox', (params, query) => borrowerFrame(renderInbox(ctx, query || {})));
+  staff?.routes(router, ctx);
 
   ctx.onRoute = (route) => {
     if (!route.handler) {
       router.go('#/b');
       return;
     }
+    if (staff?.onRoute(ctx, route)) return;
     if (route.pattern === '/b/t/:token') {
       const b = store.get().borrower;
       if (b.token !== route.params.token || b.ref) actions.openByToken(store, route.params.token);
     }
   };
   ctx.renderRoute = (route) => ({
-    view: 'borrower',
+    view: staff?.owns(route) ? 'staff' : 'borrower',
     el: route.handler ? route.handler(route.params, route.query, route) : kit.h('div', { class: 'boot' }, 'Loading…'),
   });
 
