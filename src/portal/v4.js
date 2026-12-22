@@ -1,6 +1,6 @@
 // V4, the portal-only demo's current design (2026-12-22; it began as concept C, from notes on A and B): A's colours toned down, B's headline style, a real 3D
-// phone in MBA blue, very subtle logo waves, clickable steps that also follow the scroll, and a choice of
-// button and nav bar designs. Styles: styles/v4.css.
+// phone in MBA blue, very subtle logo waves, clickable steps that also follow the scroll, and the
+// Slide button and Capsule nav bar the user picked. Styles: styles/v4.css.
 import { h, btn, icon, tag } from '../ui/kit.js';
 import poweredBy from '../assets/amplifi-powered-by.png';
 import { refForm } from '../borrower/screens.js';
@@ -11,7 +11,6 @@ import { calm, parallax, pinSteps, spotlight, reveal, toReference } from './conc
 import { waveField } from './waveField.js';
 import { phone3d } from './phone3d.js';
 import { scan } from './phoneScreens.js';
-import { dress, mountOptions, picked } from './designOptions.js';
 
 const FEATURES = [
   ['Works on your phone', 'Open your link, check what’s due and pay from any browser.', 'phoneDevice'],
@@ -20,6 +19,8 @@ const FEATURES = [
 ];
 // Where this version is hosted once published; the QR codes lead here when the page is opened from a file.
 const PUBLIC_URL = 'https://amplifimktgplus.github.io/mba-payment-portal-mockup/v4/';
+/** The main button design: pale blue, with an arrow disc that slides on hover. */
+const dress = (el) => { el.classList.add('cta'); return el; };
 let waves = null;
 let onLanding = false;
 
@@ -100,7 +101,7 @@ function LANDING_C(ctx) {
   return root;
 }
 
-/** The nav bar in the chosen design. The menu and "Pay now" show on the landing page only. */
+/** The nav bar: one floating glass capsule. The menu and "Pay now" show on the landing page only. */
 function header({ lockup, help }) {
   const here = onLanding;
   onLanding = false; // renderRoute runs before the header, so the landing page sets it again each time
@@ -108,10 +109,10 @@ function header({ lockup, help }) {
   const links = here ? h('nav', { class: 'nv-links', attrs: { 'aria-label': 'On this page' } },
     [['how', 'How it works'], ['privacy', 'Your details'], ['pay', 'Ways to pay']].map(([id, t]) => h('a', { href: '#/b', class: 'nv-link', testid: `nav-to-${id}`, on: { click: go(id) } }, t))) : null;
   const pay = here ? dress(btn('Pay now', { variant: 'primary', iconRight: 'arrowRight', testid: 'nav-pay', onClick: toReference })) : null;
-  return h('header', { class: ['hdr', 'nv', `nv-${picked.nav}`], testid: 'app-header' },
+  return h('header', { class: 'hdr nv', testid: 'app-header' },
     h('div', { class: 'hdr-inner' }, h('div', { class: 'nv-brand' }, lockup), h('div', { class: 'nv-menu' }, links, help, pay)));
 }
 
 const credit = () => h('img', { class: 'cc-credit', testid: 'powered-by', src: poweredBy, alt: 'Powered by Amplifi+, Amplifi Marketing Plus', width: 695, height: 49 });
 
-mountOptions(bootPortal({ landing: LANDING_C, concept: 'v4', header, credit, publicUrl: PUBLIC_URL }));
+bootPortal({ landing: LANDING_C, concept: 'v4', header, credit, publicUrl: PUBLIC_URL });

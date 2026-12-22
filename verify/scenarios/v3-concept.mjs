@@ -66,18 +66,7 @@ export default async function v3Concept(page, t) {
     await page.evaluate(() => { const s = document.getElementById('how'); window.scrollTo({ top: s.offsetTop + s.offsetHeight - window.innerHeight - 40, behavior: 'instant' }); });
     await t.waitUntil(() => document.querySelector('[data-testid="how-3"]').getAttribute('aria-pressed') === 'true');
     await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
-    await t.click('opts-open');
-    for (const [cta, nav] of [['2', '2'], ['3', '3'], ['4', '1'], ['1', '2'], ['1', '1']]) {
-      await t.click(`opt-cta-${cta}`);
-      await t.click(`opt-nav-${nav}`);
-      t.assert(await page.evaluate((c, n) => document.querySelector('[data-testid="ref-continue"]').classList.contains(`cta-${c}`) && document.querySelector('.hdr').classList.contains(`nv-${n}`), cta, nav), `button ${cta} / nav ${nav} not applied`);
-      const m = await page.evaluate(measure);
-      if (m.over > 0 || m.low.length || m.small.length) problems.push(`button ${cta} / nav ${nav}: ${JSON.stringify(m)}`);
-      await page.evaluate(() => { document.querySelector('.opts').style.visibility = 'hidden'; });
-      await t.screenshot(`concept-button${cta}-nav${nav}`);
-      await page.evaluate(() => { document.querySelector('.opts').style.visibility = ''; });
-    }
-    await t.click('opts-close');
+    t.assert(await page.evaluate(() => !document.querySelector('.opts') && document.querySelector('[data-testid="ref-continue"]').classList.contains('cta')), 'presenter panel gone, Slide button on');
     await t.click('nav-pay');
     await t.waitUntil(() => document.activeElement?.dataset.testid === 'ref-input');
   }

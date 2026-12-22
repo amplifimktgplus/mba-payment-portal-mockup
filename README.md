@@ -38,7 +38,7 @@ Two redesign concepts use the same payment flow with a different landing page: *
 
 ## Portal only, new design (V4)
 
-The same payment flow as V3 with a new landing page: a 3D phone made in code (`src/portal/phone3d.js`, three.js), steps that follow the scroll or a click, and QR codes that open the demo on a real phone. A presenter-only **Design options** panel compares button and nav bar designs.
+The same payment flow as V3 with a new landing page: a 3D phone made in code (`src/portal/phone3d.js`, three.js), steps that follow the scroll or a click, and QR codes that open the demo on a real phone.
 
 **Live preview:** https://amplifimktgplus.github.io/mba-payment-portal-mockup/v4/
 
